@@ -1,22 +1,30 @@
 mod catalog;
+mod data;
 mod detect;
 mod download;
 mod files;
 mod languages;
+mod mariadb;
 mod memory;
 mod packs;
 mod paths;
 mod preview;
 mod runner;
 mod settings;
+mod sql;
+mod sqlite;
 
-use tauri::{Manager, WebviewWindowBuilder};
+use std::thread;
+use std::time::Duration;
+use tauri::{Manager, RunEvent, WebviewWindowBuilder};
 
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(runner::Runner::default())
         .manage(preview::Preview::default())
+        .manage(data::Data::default())
+        .manage(mariadb::MariaDb::default())
         .invoke_handler(tauri::generate_handler![
             memory::memory_mb,
             files::ensure_project,
@@ -44,6 +52,15 @@ pub fn run() {
             runner::stop_run,
             preview::start_preview,
             preview::open_in_browser,
+            data::db_run,
+            data::db_import,
+            data::db_cancel,
+            data::db_status,
+            data::db_databases,
+            data::db_create,
+            data::db_schema,
+            data::db_practice,
+            data::db_export,
         ])
         .setup(|app| {
             // The window is built here (not from the config) so WebView2 keeps its
@@ -56,10 +73,21 @@ pub fn run() {
                 .build()?;
 
             fit_to_screen(app)?;
+
+            let handle = app.handle().clone();
+            thread::spawn(move || loop {
+                thread::sleep(Duration::from_secs(20));
+                handle.state::<mariadb::MariaDb>().sleep_if_idle();
+            });
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("failed to start Quadra");
+        .build(tauri::generate_context!())
+        .expect("failed to start Quadra")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                app.state::<mariadb::MariaDb>().stop();
+            }
+        });
 }
 
 /// On small laptop screens 1280 by 800 does not fit, so open maximised instead.

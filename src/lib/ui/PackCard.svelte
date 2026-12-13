@@ -1,15 +1,20 @@
 <script lang="ts">
-  import { cancelInstall, installPack, megabytes, packs, packStatus, useExisting } from '../packs.svelte'
+  import { cancelInstall, installPack, megabytes, packInfo, packs, packStatus, useExisting } from '../packs.svelte'
 
-  const found = $derived(packs.found.php)
-  const size = $derived(megabytes(packStatus('php')?.download_bytes ?? 0))
-  const progress = $derived(packs.progress)
+  /** Offers a missing pack right where it is needed. */
+  let { id, title }: { id: string; title: string } = $props()
+
+  const info = $derived(packInfo[id])
+  const found = $derived(packs.found[id])
+  const size = $derived(megabytes(packStatus(id)?.download_bytes ?? 0))
+  // Another pack's progress is not this one's
+  const progress = $derived(packs.installing === id ? packs.progress : null)
 </script>
 
 <div class="card">
-  {#if packs.installing === 'php'}
+  {#if packs.installing === id}
     <strong>
-      {progress?.stage === 'verify' ? 'Checking the download' : progress?.stage === 'unpack' ? 'Unpacking PHP 8.3' : 'Downloading PHP 8.3'}
+      {progress?.stage === 'verify' ? 'Checking the download' : progress?.stage === 'unpack' ? `Unpacking ${info.name}` : `Downloading ${info.name}`}
     </strong>
     <div class="meter"><span style:width="{progress ? (progress.done / progress.total) * 100 : 0}%"></span></div>
     <div class="row">
@@ -18,23 +23,24 @@
         <button class="btn" onclick={cancelInstall}>Cancel</button>
       {/if}
     </div>
-  {:else if packs.detecting}
-    <p>Checking this PC for PHP</p>
+  <!-- MariaDB is never looked for on this PC, so there is nothing to wait for -->
+  {:else if packs.detecting && id !== 'mariadb'}
+    <p>Checking this PC for {info.name}</p>
   {:else}
     {#if found}
-      <strong>PHP {found.version} is already on this PC</strong>
+      <strong>{info.name.split(' ')[0]} {found.version} is already on this PC</strong>
       <p title={found.path}>Use it with no download, or get Quadra's own copy, {size} MB.</p>
     {:else}
-      <strong>PHP 8.3 is needed to show this page</strong>
-      <p>A {size} MB download from php.net. It goes into Quadra's pack folder.</p>
+      <strong>{title}</strong>
+      <p>A {size} MB download from {info.source}. It goes into Quadra's pack folder.</p>
     {/if}
-    {#if packs.errors.php}<p class="error" role="alert">{packs.errors.php}</p>{/if}
+    {#if packs.errors[id]}<p class="error" role="alert">{packs.errors[id]}</p>{/if}
     <div class="row">
       {#if found}
-        <button class="btn primary" onclick={() => useExisting('php')}>Use it</button>
+        <button class="btn primary" onclick={() => useExisting(id)}>Use it</button>
       {/if}
-      <button class="btn" class:primary={!found} disabled={!!packs.installing} onclick={() => installPack('php')}>
-        {packs.errors.php ? 'Try again' : found ? 'Download' : 'Install'}
+      <button class="btn" class:primary={!found} disabled={!!packs.installing} onclick={() => installPack(id)}>
+        {packs.errors[id] ? 'Try again' : found ? 'Download' : 'Install'}
       </button>
     </div>
   {/if}

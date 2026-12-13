@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { chooseEngine, loadPractice } from '../data.svelte'
+  import { practices } from '../data/practice'
   import TitleBar from '../frame/TitleBar.svelte'
   import { memory } from '../memory.svelte'
   import { createWebsite, newFromTemplate, templateNames, templatesFor, type Template } from '../code/templates'
@@ -22,7 +24,7 @@
     {
       screen: 'data',
       title: 'Data',
-      text: 'SQLite, MySQL, MongoDB, and SQL Server by connection',
+      text: 'SQLite and MySQL, with practice databases',
       icon: 'database',
       color: '#7CC4FF',
       round: true,
@@ -55,7 +57,7 @@
   }
 
   async function reopen(item: Recent) {
-    go('code')
+    go(/\.sql$/i.test(item.path) ? 'data' : 'code')
     try {
       await initProject()
       if (project.root !== item.root) await openProject(item.root)
@@ -73,8 +75,23 @@
     return `${installed.length} ${installed.length === 1 ? 'pack' : 'packs'}, ${readableSize(size)}`
   })
 
-  // The rest need tools that are not built yet
-  const later = ['SQL practice database', 'ER diagram']
+  // Needs the diagram editor, which is not built yet
+  const later = ['ER diagram']
+
+  function pickPractice(event: MouseEvent) {
+    showMenu(
+      event,
+      practices.map((practice) => ({
+        label: practice.name,
+        run: async () => {
+          chooseEngine('sqlite')
+          go('data')
+          await initProject()
+          await loadPractice(practice)
+        },
+      })),
+    )
+  }
 
   async function newWebsite() {
     go('preview')
@@ -151,6 +168,7 @@
             <button onclick={(e) => pickLanguage(e, name)}>{name}</button>
           {/each}
           <button onclick={newWebsite}>Static website</button>
+          <button onclick={pickPractice}>SQL practice database</button>
           {#each later as name}
             <button disabled title="Not available yet">{name}</button>
           {/each}

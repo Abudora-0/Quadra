@@ -50,6 +50,33 @@ export type RunEvent =
   | { type: 'started' }
   | { type: 'exit'; code: number | null; ms: number; stopped: boolean }
 
+export type Engine = 'sqlite' | 'mysql'
+export type ServerStatus = 'stopped' | 'starting' | 'running'
+
+export interface Table {
+  name: string
+  view: boolean
+  columns: { name: string; kind: string; pk: boolean; fk: string | null }[]
+}
+
+export interface QueryResult {
+  columns: { name: string; numeric: boolean }[]
+  /** The first rows only, total says how many there are */
+  rows: (string | null)[][]
+  total: number
+  truncated: boolean
+}
+
+export interface Report {
+  messages: { line: number; statement: string; text: string; ok: boolean }[]
+  results: QueryResult[]
+  ran: number
+  failed: boolean
+  ms: number
+  /** The MySQL database in use afterwards */
+  database: string | null
+}
+
 function channel<T>(onMessage: (message: T) => void) {
   const result = new Channel<T>()
   result.onmessage = onMessage
@@ -89,6 +116,20 @@ export const api = {
   sendInput: (text: string) => invoke<void>('send_input', { text }),
   endInput: () => invoke<void>('end_input'),
   stopRun: () => invoke<void>('stop_run'),
+
+  dbRun: (engine: Engine, root: string, database: string, script: string, firstLine: number) =>
+    invoke<Report>('db_run', { engine, root, database, script, firstLine }),
+  dbImport: (engine: Engine, root: string, database: string, path: string) =>
+    invoke<Report>('db_import', { engine, root, database, path }),
+  dbCancel: () => invoke<void>('db_cancel'),
+  dbStatus: () => invoke<ServerStatus>('db_status'),
+  dbDatabases: () => invoke<string[]>('db_databases'),
+  dbCreate: (name: string) => invoke<void>('db_create', { name }),
+  dbSchema: (engine: Engine, root: string, database: string) =>
+    invoke<Table[]>('db_schema', { engine, root, database }),
+  /** Returns the database to open */
+  dbPractice: (engine: Engine, root: string, name: string) => invoke<string>('db_practice', { engine, root, name }),
+  dbExport: (result: number, path: string) => invoke<void>('db_export', { result, path }),
 
   /** Returns the port the project is served on */
   startPreview: (root: string) => invoke<number>('start_preview', { root }),

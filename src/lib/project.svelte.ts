@@ -2,7 +2,7 @@
 import type { EditorState } from '@codemirror/state'
 import { api, type TreeNode } from './api'
 import { createState } from './editor/setup'
-import { setLanguage } from './nav.svelte'
+import { go, setLanguage } from './nav.svelte'
 import { addRecent, DEFAULT_ROOT, projectState, saveSettings, settings } from './settings.svelte'
 import { languageFor } from './theme/themes'
 
@@ -32,6 +32,8 @@ export const project = $state({
   unsaved: false,
   jumpTo: null as number | null,
   cursor: { line: 1, column: 1 },
+  /** True while text is selected in the editor */
+  selected: false,
   error: '',
 })
 
@@ -125,6 +127,7 @@ export function showCursor(state: EditorState) {
   const head = state.selection.main.head
   const line = state.doc.lineAt(head)
   project.cursor = { line: line.number, column: head - line.from + 1 }
+  project.selected = !state.selection.main.empty
 }
 
 function newState(doc: Doc, text: string) {
@@ -140,7 +143,17 @@ function newState(doc: Doc, text: string) {
   })
 }
 
+export const isDatabase = (path: string) => /\.(db|sqlite3?)$/i.test(path)
+
 export async function openFile(path: string, line?: number) {
+  // A database is not text, it opens on the Data screen
+  if (isDatabase(path)) {
+    settings.engine = 'sqlite'
+    projectState(project.root).database = path
+    saveSettings()
+    go('data')
+    return
+  }
   try {
     await load(path)
   } catch (error) {

@@ -32,6 +32,7 @@ export const packInfo: Record<string, { name: string; source: string }> = {
   node: { name: 'Node 26', source: 'nodejs.org' },
   typescript: { name: 'TypeScript 7', source: 'npm' },
   php: { name: 'PHP 8.3', source: 'php.net' },
+  mariadb: { name: 'MariaDB 11.8', source: 'archive.mariadb.org' },
 }
 
 export function packReady(id: string) {

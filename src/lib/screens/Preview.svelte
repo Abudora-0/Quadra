@@ -8,7 +8,7 @@
   import ToolFrame from '../frame/ToolFrame.svelte'
   import { detectInstalls, packReady, packs, refreshPacks } from '../packs.svelte'
   import Console from '../preview/Console.svelte'
-  import PhpCard from '../preview/PhpCard.svelte'
+  import PackCard from '../ui/PackCard.svelte'
   import {
     addLog,
     arrived,
@@ -251,7 +251,7 @@
 
     <div class="stage" class:device={preview.size !== 'Desktop'} bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
       {#if needsPhp}
-        <PhpCard />
+        <PackCard id="php" title="PHP 8.3 is needed to show this page" />
       {:else if preview.src && preview.port}
         <div class="viewport" style:width="{width * scale}px">
           {#key `${preview.frame} ${preview.port}`}

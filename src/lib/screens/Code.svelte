@@ -20,7 +20,9 @@
   const runnable = $derived(canRun(project.active))
   // A web page is not run, it is shown in the live preview
   const webPage = $derived(/\.(html?|css)$/i.test(project.active ?? ''))
-  const play = () => (webPage ? go('preview') : start())
+  // SQL runs against a database, which lives on the Data screen
+  const query = $derived(/\.sql$/i.test(project.active ?? ''))
+  const play = () => (webPage ? go('preview') : query ? go('data') : start())
 
   function describe(id: string) {
     const pack = packStatus(id)
@@ -94,11 +96,19 @@
     <button class="btn" disabled={!run.running} onclick={stop} title="Stop (Shift+F5)">Stop</button>
     <button
       class="btn primary"
-      disabled={!webPage && (!runnable || run.running)}
+      disabled={!webPage && !query && (!runnable || run.running)}
       onclick={play}
-      title={webPage ? 'Open in Live preview (F5)' : runnable ? 'Run (F5)' : 'Open a code file to run it'}
+      title={webPage ? 'Open in Live preview (F5)' : query ? 'Open in Data (F5)' : runnable ? 'Run (F5)' : 'Open a code file to run it'}
     >
-      <Icon name="play" size={12} />{webPage ? 'Preview' : run.compiling ? 'Building' : run.running ? 'Running' : 'Run'}
+      <Icon name="play" size={12} />{webPage
+        ? 'Preview'
+        : query
+          ? 'Open in Data'
+          : run.compiling
+            ? 'Building'
+            : run.running
+              ? 'Running'
+              : 'Run'}
     </button>
   {/snippet}
 

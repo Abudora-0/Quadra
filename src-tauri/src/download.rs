@@ -59,11 +59,27 @@ pub fn install(pack: &Pack, packs_dir: &Path, progress: &Channel<Progress>) -> R
     if !staging.join(pack.exe).is_file() {
         return Err(format!("The download did not contain {}.", pack.exe));
     }
+    if pack.id == "mariadb" {
+        trim_mariadb(&staging);
+    }
     let _ = fs::remove_dir_all(&target);
     fs::rename(&staging, &target).map_err(disk)?;
     let _ = fs::remove_dir_all(&downloads);
 
     Ok(paths::folder_bytes(&target))
+}
+
+/// Debug symbols, headers and link libraries are for building against MariaDB, not running it.
+fn trim_mariadb(folder: &Path) {
+    let _ = fs::remove_dir_all(folder.join("include"));
+    for sub in ["bin", "lib", "lib/plugin"] {
+        let Ok(entries) = fs::read_dir(folder.join(sub)) else { continue };
+        for path in entries.flatten().map(|entry| entry.path()) {
+            if path.extension().is_some_and(|end| end == "pdb" || end == "lib") {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
 }
 
 fn extension(part: &Part) -> &'static str {

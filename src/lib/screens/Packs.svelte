@@ -153,7 +153,9 @@
   function confirmRemove(row: Row, bytes: number) {
     ask({
       title: `Remove ${row.name}`,
-      text: `This frees ${megabytes(bytes)} MB. Your own files are not touched.`,
+      text:
+        `This frees ${megabytes(bytes)} MB. ` +
+        (row.id === 'mariadb' ? 'Your MySQL databases are kept.' : 'Your own files are not touched.'),
       confirm: 'Remove',
       danger: true,
       submit: () => removePack(row.id),

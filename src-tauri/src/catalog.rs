@@ -26,7 +26,7 @@ impl Pack {
     }
 }
 
-pub const PACKS: [Pack; 7] = [
+pub const PACKS: [Pack; 8] = [
     Pack {
         id: "python",
         version: "3.14.11",
@@ -155,6 +155,20 @@ pub const PACKS: [Pack; 7] = [
                 bytes: 34_185_054,
                 into: "",
                 strip: false,
+            },
+        ],
+    },
+    Pack {
+        id: "mariadb",
+        version: "11.8.10",
+        exe: "bin/mariadbd.exe",
+        parts: &[
+            Part {
+                urls: &["https://archive.mariadb.org/mariadb-11.8.10/winx64-packages/mariadb-11.8.10-winx64.zip"],
+                checksum: "05d04b46763ea3dc9111bfc82dc061e0a158c682a73d31ba34b13f2653c88d17",
+                bytes: 99_027_722,
+                into: "",
+                strip: true,
             },
         ],
     },

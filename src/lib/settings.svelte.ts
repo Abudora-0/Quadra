@@ -7,6 +7,8 @@ export interface ProjectState {
   active: string | null
   /** Saved program input, by file */
   inputs: Record<string, string>
+  /** The SQLite file the Data screen has open */
+  database?: string
 }
 
 export interface Recent {
@@ -19,6 +21,9 @@ interface Settings {
   root: string
   projects: Record<string, ProjectState>
   recent: Recent[]
+  /** The Data screen's last engine and MySQL database */
+  engine?: string
+  mysqlDatabase?: string
 }
 
 export const DEFAULT_ROOT = 'projects/My project'
