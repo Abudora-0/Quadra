@@ -1,3 +1,5 @@
+mod detect;
+mod download;
 mod files;
 mod memory;
 mod packs;
@@ -23,9 +25,15 @@ pub fn run() {
             files::delete_entry,
             settings::load_settings,
             settings::save_settings,
-            packs::python_status,
-            packs::install_python,
+            packs::pack_overview,
+            packs::detect_installs,
+            packs::install_pack,
             packs::cancel_install,
+            packs::remove_pack,
+            packs::use_existing_install,
+            packs::forget_existing_install,
+            packs::set_pack_options,
+            packs::set_packs_dir,
             runner::run_python,
             runner::send_input,
             runner::end_input,

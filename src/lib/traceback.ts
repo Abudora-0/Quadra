@@ -5,14 +5,17 @@ export interface Problem {
   message: string
 }
 
-export function findProblem(stderr: string, files: string[]): Problem | null {
+/** `home` is the Python folder, its frames are library code. */
+export function findProblem(stderr: string, files: string[], home: string): Problem | null {
+  const library = `${home.replaceAll('\\', '/').toLowerCase()}/`
   const frames = [...stderr.matchAll(/^\s*File "(.+?)", line (\d+)/gm)]
   const message = stderr.trimEnd().split('\n').pop()?.trim() ?? ''
 
   // The last frame inside the project is closest to the mistake
   for (const [, file, line] of frames.reverse()) {
     const full = file.replaceAll('\\', '/').toLowerCase()
-    if (full.includes('/packs/python/')) continue
+    // MSYS2 keeps its library beside the bin folder, not inside it
+    if (full.startsWith(library) || full.includes('/lib/python') || full.includes('/site-packages/')) continue
     const matches = files.filter((path) => full === path.toLowerCase() || full.endsWith(`/${path.toLowerCase()}`))
     // Prefer the deepest match, so week-2/main.py wins over main.py
     const path = matches.sort((a, b) => b.length - a.length)[0]

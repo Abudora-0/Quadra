@@ -2,7 +2,7 @@
   import TitleBar from '../frame/TitleBar.svelte'
   import { memory } from '../memory.svelte'
   import { go, type Screen } from '../nav.svelte'
-  import { megabytes, python } from '../pack.svelte'
+  import { megabytes, packs } from '../packs.svelte'
   import { initProject, openFile, openProject, project, report } from '../project.svelte'
   import { settings, type Recent } from '../settings.svelte'
   import { languageFor } from '../theme/themes'
@@ -63,6 +63,14 @@
     }
   }
 
+  const packSummary = $derived.by(() => {
+    const list = packs.overview?.packs ?? []
+    const installed = list.filter((pack) => pack.installed)
+    if (!installed.length) return list.some((pack) => pack.external) ? 'Using this PC\'s installs' : 'No packs yet'
+    const size = installed.reduce((total, pack) => total + pack.disk_bytes, 0)
+    return `${installed.length} ${installed.length === 1 ? 'pack' : 'packs'}, ${megabytes(size)} MB`
+  })
+
   const templates = ['Blank script', 'Class and main', 'SQL practice database', 'ER diagram', 'Static website']
 </script>
 
@@ -122,7 +130,7 @@
         <span>
           <span class="pc-title">On this PC</span>
           <span class="pc-text">
-            {python.status?.installed ? `1 pack, ${megabytes(python.status.disk_bytes)} MB` : 'No packs yet'}{#if memory.mb !== null}&nbsp; · &nbsp;RAM {memory.mb} MB{/if}
+            {packSummary}{#if memory.mb !== null}&nbsp; · &nbsp;RAM {memory.mb} MB{/if}
           </span>
         </span>
         <span class="link">Manage packs</span>

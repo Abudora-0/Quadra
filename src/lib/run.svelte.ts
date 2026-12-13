@@ -1,6 +1,6 @@
 /** Running the open file and collecting what it prints. */
 import { api, type RunEvent } from './api'
-import { installPython, python, refreshPython } from './pack.svelte'
+import { detectInstalls, installPack, packs, pythonHome, pythonReady, refreshPacks, useExisting } from './packs.svelte'
 import { allFiles, flushAll, project, report } from './project.svelte'
 import { projectState } from './settings.svelte'
 import { findProblem, type Problem } from './traceback'
@@ -61,11 +61,17 @@ function appendLine(kind: Kind, text: string) {
 
 export const canRun = (path: string | null): path is string => !!path && /\.py$/i.test(path)
 
+/** Show the offer to set Python up, the run continues afterwards. */
+function askForPython(path: string) {
+  run.waitingFor = path
+  detectInstalls().catch(report)
+}
+
 export async function start(path = project.active) {
   if (run.running || !canRun(path)) return
-  if (!python.status) await refreshPython()
-  if (!python.status?.installed) {
-    run.waitingFor = path
+  if (!packs.overview) await refreshPacks()
+  if (!pythonReady()) {
+    askForPython(path)
     return
   }
   run.running = true
@@ -87,7 +93,10 @@ export async function start(path = project.active) {
     await api.runPython(project.root, path, input, onEvent)
   } catch (error) {
     run.running = false
-    report(error)
+    // The pack may have been removed outside Quadra
+    await refreshPacks()
+    if (pythonReady()) report(error)
+    else askForPython(path)
   }
 }
 
@@ -105,12 +114,16 @@ function onEvent(event: RunEvent) {
   }
   appendLine(event.code === 0 ? 'ok' : 'fail', `Finished in ${seconds} s, exit code ${event.code}`)
   if (event.code !== 0) {
-    run.problem = findProblem(errorTail, allFiles().map((file) => file.path))
+    run.problem = findProblem(errorTail, allFiles().map((file) => file.path), pythonHome())
   }
 }
 
 export async function installAndRun() {
-  if ((await installPython()) && run.waitingFor) await start(run.waitingFor)
+  if ((await installPack('python')) && run.waitingFor) await start(run.waitingFor)
+}
+
+export async function useFoundAndRun() {
+  if ((await useExisting('python')) && run.waitingFor) await start(run.waitingFor)
 }
 
 export const stop = () => api.stopRun()

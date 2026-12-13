@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { megabytes, python, cancelInstall } from '../pack.svelte'
+  import { cancelInstall, megabytes, packs, packStatus } from '../packs.svelte'
   import { openFile, project } from '../project.svelte'
-  import { clearOutput, endInput, installAndRun, output, outputText, run, send } from '../run.svelte'
+  import { clearOutput, endInput, installAndRun, output, useFoundAndRun, outputText, run, send } from '../run.svelte'
   import { projectState, saveSettings } from '../settings.svelte'
 
   let tab = $state<'output' | 'input' | 'problems'>('output')
@@ -14,7 +14,10 @@
 
   const segments = $derived(output())
   const saved = $derived(project.active ? (projectState(project.root).inputs[project.active] ?? '') : '')
-  const progress = $derived(python.progress)
+  const progress = $derived(packs.progress)
+  const installing = $derived(packs.installing === 'python')
+  const download = $derived(packStatus('python')?.download_bytes ?? 0)
+  const found = $derived(packs.found.python)
 
   // Stay at the bottom unless the user scrolled up to read
   $effect(() => {
@@ -87,9 +90,9 @@
       bind:this={box}
       onscroll={() => (follow = !!box && box.scrollHeight - box.scrollTop - box.clientHeight < 24)}
     >
-      {#if run.waitingFor || python.installing}
+      {#if run.waitingFor || installing}
         <div class="install">
-          {#if python.installing}
+          {#if installing}
             <strong>
               {progress?.stage === 'verify'
                 ? 'Checking the download'
@@ -108,19 +111,27 @@
               <span style:width="{progress ? (progress.done / progress.total) * 100 : 0}%"></span>
             </div>
             <div class="row">
-              <span>{megabytes(progress?.done ?? 0)} of {megabytes(progress?.total ?? python.status?.download_bytes ?? 0)} MB</span>
+              <span>{megabytes(progress?.done ?? 0)} of {megabytes(progress?.total ?? download)} MB</span>
               {#if !progress || progress.stage === 'download'}
                 <button class="btn" onclick={cancelInstall}>Cancel</button>
               {/if}
             </div>
           {:else}
-            <strong>Python is not installed yet</strong>
-            <p>
-              A {megabytes(python.status?.download_bytes ?? 0)} MB download from python.org. It stays inside the Quadra folder.
-            </p>
-            {#if python.error}<p class="error" role="alert">{python.error}</p>{/if}
+            {#if found}
+              <strong>Python {found.version} is already on this PC</strong>
+              <p title={found.path}>Use it with no download, or get Quadra's own copy, {megabytes(download)} MB.</p>
+            {:else}
+              <strong>Python is not installed yet</strong>
+              <p>A {megabytes(download)} MB download from python.org. It goes into Quadra's pack folder.</p>
+            {/if}
+            {#if packs.errors.python}<p class="error" role="alert">{packs.errors.python}</p>{/if}
             <div class="row">
-              <button class="btn primary" onclick={installAndRun}>{python.error ? 'Try again' : 'Install and run'}</button>
+              {#if found}
+                <button class="btn primary" onclick={useFoundAndRun}>Use it and run</button>
+              {/if}
+              <button class="btn" class:primary={!found} onclick={installAndRun}>
+                {packs.errors.python ? 'Try again' : found ? 'Download and run' : 'Install and run'}
+              </button>
               <button class="btn" onclick={() => (run.waitingFor = null)}>Not now</button>
             </div>
           {/if}

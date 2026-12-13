@@ -1,19 +1,298 @@
 <script lang="ts">
+  import { isTauri } from '@tauri-apps/api/core'
+  import { open } from '@tauri-apps/plugin-dialog'
+  import { onMount } from 'svelte'
   import ToolFrame from '../frame/ToolFrame.svelte'
-  import EmptyState from '../ui/EmptyState.svelte'
+  import {
+    cancelInstall,
+    detectInstalls,
+    installPack,
+    megabytes,
+    packs,
+    packStatus,
+    refreshPacks,
+    removePack,
+    setPackOptions,
+    setPacksDir,
+    stopUsing,
+    useExisting,
+  } from '../packs.svelte'
+  import { ask } from '../ui/prompts.svelte'
+  import Toggle from '../ui/Toggle.svelte'
+
+  interface Row {
+    id: string
+    name: string
+    note: string
+    dot: string
+    status?: string
+  }
+
+  const groups: { title: string; rows: Row[] }[] = [
+    {
+      title: 'Languages',
+      rows: [
+        { id: 'python', name: 'Python 3.14', note: 'python.org', dot: '#5FD07A' },
+        { id: 'gcc', name: 'GCC 13 (MinGW)', note: 'C and C++', dot: '#6EB1FF' },
+        { id: 'dotnet', name: '.NET 10 SDK', note: 'C#', dot: '#A478E0' },
+        { id: 'jdk', name: 'JDK 21', note: 'Java', dot: '#FF7A6B' },
+        { id: 'node', name: 'Node 26', note: 'JavaScript, EJS, TypeScript', dot: '#F0D34A' },
+        { id: 'php', name: 'PHP 8.3', note: 'php.net', dot: '#8A91D6' },
+      ],
+    },
+    {
+      title: 'Databases',
+      rows: [
+        { id: 'mariadb', name: 'MariaDB 11.8', note: 'MySQL compatible', dot: '#5CC8E0' },
+        { id: 'mongodb', name: 'MongoDB', note: 'needs a CPU with AVX', dot: '#5EDC8A' },
+        { id: 'sqlite', name: 'SQLite', note: 'no pack needed', dot: '#8FB4E8', status: 'Built in' },
+        { id: 'mssql', name: 'SQL Server', note: 'bring your own server', dot: '#FF6B6B', status: 'Connect only' },
+      ],
+    },
+    {
+      title: 'Tools',
+      rows: [{ id: 'drawio', name: 'Diagram editor', note: 'draw.io, open source', dot: '#9FE3D6' }],
+    },
+  ]
+
+  interface View {
+    status: string
+    tone?: 'good' | 'found'
+    size?: string
+    button: string
+    primary?: boolean
+    hint?: string
+    action?: () => void
+  }
+
+  const overview = $derived(packs.overview)
+  const installedCount = $derived(overview?.packs.filter((pack) => pack.installed).length ?? 0)
+  const total = $derived((overview?.app_bytes ?? 0) + (overview?.packs_bytes ?? 0))
+  // The bar is full at 1 GB, or at the total once that is bigger
+  const scale = $derived(Math.max(total, 1_000_000_000))
+
+  let problem = $state('')
+  let moving = $state(false)
+
+  function refresh() {
+    refreshPacks()
+    detectInstalls()
+  }
+
+  onMount(() => {
+    if (isTauri()) refresh()
+  })
+
+  function view(row: Row): View {
+    const pack = packStatus(row.id)
+    const found = packs.found[row.id]
+
+    // Listed, but Quadra cannot download or run it yet
+    if (!pack) {
+      return {
+        status: found ? `Found ${found.version} on this PC` : (row.status ?? ''),
+        tone: found ? 'found' : undefined,
+        button: 'Coming soon',
+        hint: found?.path,
+      }
+    }
+
+    const download = `${megabytes(pack.download_bytes)} MB`
+    if (packs.installing === row.id) {
+      const progress = packs.progress
+      const downloading = !progress || progress.stage === 'download'
+      const percent = progress ? Math.round((progress.done / progress.total) * 100) : 0
+      return {
+        status: downloading ? `Downloading ${percent}%` : progress.stage === 'verify' ? 'Checking' : 'Unpacking',
+        size: download,
+        button: 'Cancel',
+        action: downloading ? cancelInstall : undefined,
+      }
+    }
+    if (pack.external) {
+      return {
+        status: 'Using existing install',
+        tone: 'good',
+        size: '0 MB',
+        button: 'Stop using',
+        hint: pack.external.path,
+        action: () => stopUsing(row.id),
+      }
+    }
+    if (pack.installed) {
+      return {
+        status: 'Installed',
+        tone: 'good',
+        size: `${megabytes(pack.disk_bytes)} MB`,
+        button: 'Remove',
+        action: () => confirmRemove(row, pack.disk_bytes),
+      }
+    }
+    if (found) {
+      return {
+        status: `Found ${found.version} on this PC`,
+        tone: 'found',
+        size: download,
+        button: 'Use existing',
+        hint: found.path,
+        action: () => useExisting(row.id),
+      }
+    }
+    return {
+      status: 'Not installed',
+      size: download,
+      button: 'Install',
+      primary: true,
+      action: packs.installing ? undefined : () => installPack(row.id),
+    }
+  }
+
+  function confirmRemove(row: Row, bytes: number) {
+    ask({
+      title: `Remove ${row.name}`,
+      text: `This frees ${megabytes(bytes)} MB. Your own files are not touched.`,
+      confirm: 'Remove',
+      danger: true,
+      submit: () => removePack(row.id),
+    })
+  }
+
+  async function change(action: () => Promise<void>) {
+    problem = ''
+    try {
+      await action()
+    } catch (error) {
+      problem = String(error)
+    }
+  }
+
+  async function move(path: string | null) {
+    moving = true
+    await change(() => setPacksDir(path))
+    moving = false
+  }
+
+  async function chooseFolder() {
+    const picked = await open({ directory: true, title: 'Choose where packs are installed' })
+    if (picked) await move(picked)
+  }
+
+  async function togglePortable(on: boolean) {
+    if (!overview) return
+    if (on && overview.custom_dir) {
+      const accepted = await ask({
+        title: 'Turn on portable mode',
+        text: 'Portable mode keeps packs inside the Quadra folder, so they will be moved back there.',
+        confirm: 'Move and turn on',
+      })
+      if (!accepted) return
+      await move(null)
+      if (problem) return
+    }
+    await change(() => setPackOptions(overview.use_existing, on))
+  }
 </script>
 
-<ToolFrame statusLeft="Packs are checked against the publisher's checksum before use">
+<svelte:window onfocus={() => isTauri() && refresh()} />
+
+<ToolFrame
+  statusLeft="Packs are checked against the publisher's checksum before use"
+  statusCenter={overview ? `${installedCount} installed` : ''}
+>
   {#snippet actions()}
     <span class="note" data-tauri-drag-region>Nothing touches PATH or needs admin rights.</span>
   {/snippet}
 
   <main>
-    <header>
+    <div class="list">
       <h1>Packs</h1>
-      <p>Install only what you use. Each pack comes from the official source.</p>
-    </header>
-    <EmptyState icon="box" title="Pack installer is on the way" text="Languages and databases will be listed here with their size and an Install button." />
+      <p class="intro">Install only what you use. Each pack comes from the official source.</p>
+
+      {#each groups as group}
+        <h2 class="label">{group.title}</h2>
+        <ul>
+          {#each group.rows as row}
+            {@const item = view(row)}
+            <li aria-label={row.name}>
+              <div class="row">
+                <span class="dot" style:background={row.dot}></span>
+                <div class="what">
+                  <span class="name">{row.name}</span>
+                  <span class="about">{row.note}</span>
+                </div>
+                <span class="status {item.tone ?? ''}" title={item.hint}>{item.status}</span>
+                <span class="size">{item.size ?? ''}</span>
+                <button class:primary={item.primary} disabled={!item.action} onclick={item.action}>{item.button}</button>
+              </div>
+              {#if packs.installing === row.id && packs.progress}
+                <div class="progress"><span style:width="{(packs.progress.done / packs.progress.total) * 100}%"></span></div>
+              {/if}
+              {#if packs.errors[row.id]}
+                <p class="error" role="alert">{packs.errors[row.id]}</p>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/each}
+    </div>
+
+    {#if overview}
+      <aside aria-label="Storage and options">
+        <section>
+          <div class="label">Storage used</div>
+          <div class="total">{megabytes(total)}<small> MB</small></div>
+          <div class="bar">
+            <span class="app" style:width="{(overview.app_bytes / scale) * 100}%"></span>
+            <span class="packs" style:width="{(overview.packs_bytes / scale) * 100}%"></span>
+          </div>
+          <div class="legend">
+            <span><i class="app"></i>App {megabytes(overview.app_bytes)} MB</span>
+            <span><i class="packs"></i>Packs {megabytes(overview.packs_bytes)} MB</span>
+          </div>
+        </section>
+
+        <section class="options">
+          <div class="option">
+            <div>
+              <strong>Use existing installs</strong>
+              <span>{overview.portable ? 'Off in portable mode' : 'Detect Java, Python and others'}</span>
+            </div>
+            <Toggle
+              label="Use existing installs"
+              on={overview.use_existing && !overview.portable}
+              disabled={overview.portable}
+              onchange={(on) => change(() => setPackOptions(on, overview.portable))}
+            />
+          </div>
+          <div class="option">
+            <div>
+              <strong>Portable mode</strong>
+              <span>Keep everything on a USB drive</span>
+            </div>
+            <Toggle label="Portable mode" on={overview.portable} disabled={moving} onchange={togglePortable} />
+          </div>
+        </section>
+
+        <section>
+          <div class="label">Install folder</div>
+          <div class="path">{overview.dir}</div>
+          <div class="buttons">
+            <button
+              class="btn"
+              disabled={moving || overview.portable || !!packs.installing}
+              title={overview.portable ? 'Portable mode keeps packs inside the Quadra folder' : undefined}
+              onclick={chooseFolder}
+            >
+              {moving ? 'Moving packs...' : 'Change folder'}
+            </button>
+            {#if overview.custom_dir}
+              <button class="btn" disabled={moving || !!packs.installing} onclick={() => move(null)}>Use default</button>
+            {/if}
+          </div>
+          {#if problem}<p class="error" role="alert">{problem}</p>{/if}
+        </section>
+      </aside>
+    {/if}
   </main>
 </ToolFrame>
 
@@ -26,16 +305,219 @@
     flex: 1;
     min-width: 0;
     display: flex;
-    flex-direction: column;
-    padding: 24px 32px;
+    gap: 28px;
+    padding: 0 28px 0 32px;
+  }
+  .list {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+    padding: 22px 0 18px;
   }
   h1 {
     margin: 0;
     font-size: 30px;
+    line-height: 36px;
   }
-  p {
-    margin: 2px 0 0;
+  .intro {
+    margin: 4px 0 2px;
     font-size: 13px;
     color: var(--muted);
+  }
+  h2 {
+    height: 30px;
+    display: flex;
+    align-items: flex-end;
+    margin: 0;
+    padding-bottom: 6px;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    border-top: 1px solid var(--border);
+  }
+  .row {
+    height: 45px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 4px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    flex: none;
+    border-radius: 50%;
+  }
+  .what {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    white-space: nowrap;
+  }
+  .name {
+    font-weight: 600;
+  }
+  .about {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .status {
+    width: 160px;
+    flex: none;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .status.good {
+    color: var(--syn-string);
+  }
+  .status.found {
+    color: var(--syn-function);
+  }
+  .size {
+    width: 60px;
+    flex: none;
+    text-align: right;
+    font: 12px var(--mono);
+    color: var(--soft);
+  }
+  .row button {
+    width: 112px;
+    height: 30px;
+    flex: none;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: transparent;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .row button:hover:enabled {
+    background: var(--raised);
+  }
+  .row button.primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .row button:disabled {
+    border-color: var(--border);
+  }
+  .progress {
+    height: 3px;
+    margin: -4px 4px 4px 26px;
+    border-radius: 2px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .progress span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .error {
+    margin: 0;
+    padding: 0 4px 8px 26px;
+    font-size: 12px;
+    color: var(--danger);
+    user-select: text;
+  }
+
+  aside {
+    width: 290px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: auto;
+    padding: 28px 0 18px;
+  }
+  section {
+    flex: none;
+    padding: 16px 18px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .total {
+    margin: 4px 0 10px;
+    font-size: 38px;
+    line-height: 44px;
+    font-weight: 700;
+  }
+  small {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .bar {
+    height: 10px;
+    display: flex;
+    border-radius: 5px;
+    background: var(--raised);
+    overflow: hidden;
+  }
+  .app {
+    background: var(--text);
+  }
+  .packs {
+    background: var(--accent);
+  }
+  .legend {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--soft);
+  }
+  i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 2px;
+  }
+  .options {
+    padding-block: 2px;
+  }
+  .option {
+    min-height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .option + .option {
+    border-top: 1px solid var(--border);
+  }
+  .option strong {
+    display: block;
+    font-weight: 600;
+  }
+  .option div span {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .path {
+    margin: 6px 0 10px;
+    font: 12px/18px var(--mono);
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  .buttons {
+    display: flex;
+    gap: 8px;
+  }
+  .buttons .btn {
+    height: 32px;
+  }
+  section .error {
+    padding: 8px 0 0;
   }
 </style>

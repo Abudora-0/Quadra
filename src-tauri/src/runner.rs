@@ -3,7 +3,7 @@
 //! Each run gets a Windows job object. Stop ends the whole process tree, and
 //! because the job dies with its last handle, nothing survives if Quadra crashes.
 
-use crate::packs::{self, PYTHON};
+use crate::packs;
 use crate::paths::inside;
 use serde::Serialize;
 use std::io::{Read, Write};
@@ -123,16 +123,25 @@ pub fn run_python(
         return Err("A program is already running. Stop it first.".into());
     }
 
-    let mut command = Command::new(packs::exe_path(&PYTHON));
+    if packs::changing() {
+        return Err("A pack is being moved or removed. Try again in a moment.".into());
+    }
+    let python = packs::python().ok_or("Python is not installed.")?;
+
+    let mut command = Command::new(&python.exe);
+    // Unbuffered so output appears live, UTF-8 so any language prints
+    command.args(["-u", "-X", "utf8"]);
+    if python.own {
+        // Settings for another Python on this PC must not leak into this one
+        command
+            .arg("-s")
+            .env_remove("PYTHONHOME")
+            .env_remove("PYTHONPATH")
+            .env_remove("PYTHONSTARTUP");
+    }
     command
-        // Unbuffered so output appears live, UTF-8 so any language prints
-        .args(["-u", "-X", "utf8", "-s"])
         .arg(name)
         .current_dir(folder)
-        // Settings for another Python on this PC must not leak into this one
-        .env_remove("PYTHONHOME")
-        .env_remove("PYTHONPATH")
-        .env_remove("PYTHONSTARTUP")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

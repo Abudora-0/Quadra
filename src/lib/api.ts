@@ -14,11 +14,29 @@ export interface FileText {
   crlf: boolean
 }
 
+export interface Found {
+  path: string
+  version: string
+}
+
 export interface PackStatus {
-  installed: boolean
+  id: string
   version: string
   download_bytes: number
   disk_bytes: number
+  installed: boolean
+  /** Set when an install from this PC is in use instead */
+  external: Found | null
+}
+
+export interface PackOverview {
+  dir: string
+  custom_dir: boolean
+  use_existing: boolean
+  portable: boolean
+  app_bytes: number
+  packs_bytes: number
+  packs: PackStatus[]
 }
 
 export interface InstallProgress {
@@ -53,10 +71,17 @@ export const api = {
   loadSettings: () => invoke<unknown>('load_settings'),
   saveSettings: (settings: unknown) => invoke<void>('save_settings', { settings }),
 
-  pythonStatus: () => invoke<PackStatus>('python_status'),
-  installPython: (onProgress: (progress: InstallProgress) => void) =>
-    invoke<void>('install_python', { progress: channel(onProgress) }),
+  packOverview: () => invoke<PackOverview>('pack_overview'),
+  detectInstalls: () => invoke<Record<string, Found>>('detect_installs'),
+  installPack: (id: string, onProgress: (progress: InstallProgress) => void) =>
+    invoke<void>('install_pack', { id, progress: channel(onProgress) }),
   cancelInstall: () => invoke<void>('cancel_install'),
+  removePack: (id: string) => invoke<void>('remove_pack', { id }),
+  useExistingInstall: (id: string) => invoke<void>('use_existing_install', { id }),
+  forgetExistingInstall: (id: string) => invoke<void>('forget_existing_install', { id }),
+  setPackOptions: (useExisting: boolean, portable: boolean) =>
+    invoke<void>('set_pack_options', { useExisting, portable }),
+  setPacksDir: (path: string | null) => invoke<void>('set_packs_dir', { path }),
 
   runPython: (root: string, path: string, input: string, onEvent: (event: RunEvent) => void) =>
     invoke<void>('run_python', { root, path, input, events: channel(onEvent) }),

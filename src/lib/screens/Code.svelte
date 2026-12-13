@@ -7,7 +7,7 @@
   import OutputPanel from '../code/OutputPanel.svelte'
   import ToolFrame from '../frame/ToolFrame.svelte'
   import { app, setLanguage } from '../nav.svelte'
-  import { megabytes, python } from '../pack.svelte'
+  import { megabytes, packStatus } from '../packs.svelte'
   import { allFiles, closeTab, flushAll, initProject, openFile, project } from '../project.svelte'
   import { canRun, run, start, stop } from '../run.svelte'
   import { languageFor, languages, type Language } from '../theme/themes'
@@ -20,8 +20,10 @@
 
   const packLabel = $derived.by(() => {
     if (language.name !== 'Python') return language.pack
-    if (!python.status) return 'Python pack'
-    const { installed, version, disk_bytes } = python.status
+    const python = packStatus('python')
+    if (!python) return 'Python pack'
+    const { installed, version, disk_bytes, external } = python
+    if (external) return `Python ${external.version} on this PC`
     return installed ? `Python ${version} pack, ${megabytes(disk_bytes)} MB` : `Python ${version} pack, not installed`
   })
 

@@ -12,7 +12,7 @@ import { mount } from 'svelte'
 import App from './App.svelte'
 import { watchMemory } from './lib/memory.svelte'
 import { behaveLikeNativeApp } from './lib/native'
-import { refreshPython } from './lib/pack.svelte'
+import { refreshPacks } from './lib/packs.svelte'
 import { flushAll } from './lib/project.svelte'
 import { flushSettings, loadSettings } from './lib/settings.svelte'
 import { ask } from './lib/ui/prompts.svelte'
@@ -22,7 +22,7 @@ behaveLikeNativeApp()
 await loadSettings().catch(console.error)
 mount(App, { target: document.getElementById('app')! })
 watchMemory()
-refreshPython()
+refreshPacks()
 
 // The window starts hidden so the user never sees a blank frame
 if (isTauri()) {
