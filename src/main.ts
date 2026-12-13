@@ -12,12 +12,35 @@ import { mount } from 'svelte'
 import App from './App.svelte'
 import { watchMemory } from './lib/memory.svelte'
 import { behaveLikeNativeApp } from './lib/native'
+import { refreshPython } from './lib/pack.svelte'
+import { flushAll } from './lib/project.svelte'
+import { flushSettings, loadSettings } from './lib/settings.svelte'
+import { ask } from './lib/ui/prompts.svelte'
 
 behaveLikeNativeApp()
+// A damaged settings file must not stop the app from opening
+await loadSettings().catch(console.error)
 mount(App, { target: document.getElementById('app')! })
 watchMemory()
+refreshPython()
 
 // The window starts hidden so the user never sees a blank frame
 if (isTauri()) {
-  document.fonts.ready.then(() => getCurrentWindow().show())
+  const appWindow = getCurrentWindow()
+  document.fonts.ready.then(() => appWindow.show())
+
+  // Save before closing, and ask if that is not possible
+  appWindow.onCloseRequested(async (event) => {
+    const saved = await flushAll()
+    await flushSettings().catch(console.error)
+    if (saved) return
+    event.preventDefault()
+    const close = await ask({
+      title: 'Some changes are not saved',
+      text: 'Quadra could not write them to disk.',
+      confirm: 'Close anyway',
+      danger: true,
+    })
+    if (close) await appWindow.destroy()
+  })
 }

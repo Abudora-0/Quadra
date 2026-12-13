@@ -1,5 +1,8 @@
 <script lang="ts">
   import { app, currentPalette, go, tools } from './lib/nav.svelte'
+  import { refresh } from './lib/project.svelte'
+  import Dialog from './lib/ui/Dialog.svelte'
+  import Menu from './lib/ui/Menu.svelte'
   import Code from './lib/screens/Code.svelte'
   import Data from './lib/screens/Data.svelte'
   import Diagrams from './lib/screens/Diagrams.svelte'
@@ -23,6 +26,8 @@
   }
 </script>
 
-<svelte:window onkeydown={shortcut} />
+<svelte:window onkeydown={shortcut} onfocus={refresh} />
 
 <Current />
+<Menu />
+<Dialog />

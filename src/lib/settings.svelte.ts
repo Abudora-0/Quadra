@@ -1,0 +1,56 @@
+/** What Quadra remembers between launches, saved as data/settings.json. */
+import { isTauri } from '@tauri-apps/api/core'
+import { api } from './api'
+
+export interface ProjectState {
+  tabs: string[]
+  active: string | null
+  /** Saved program input, by file */
+  inputs: Record<string, string>
+}
+
+export interface Recent {
+  root: string
+  path: string
+  at: number
+}
+
+interface Settings {
+  root: string
+  projects: Record<string, ProjectState>
+  recent: Recent[]
+}
+
+export const DEFAULT_ROOT = 'projects/My project'
+
+export const settings = $state<Settings>({ root: DEFAULT_ROOT, projects: {}, recent: [] })
+
+let timer: ReturnType<typeof setTimeout> | undefined
+
+export async function loadSettings() {
+  if (!isTauri()) return
+  const saved = (await api.loadSettings()) as Partial<Settings> | null
+  if (saved) Object.assign(settings, saved)
+}
+
+export function projectState(root: string): ProjectState {
+  settings.projects[root] ??= { tabs: [], active: null, inputs: {} }
+  return settings.projects[root]
+}
+
+export async function flushSettings() {
+  clearTimeout(timer)
+  if (isTauri()) await api.saveSettings($state.snapshot(settings))
+}
+
+/** Call after changing anything above. Writes are grouped together. */
+export function saveSettings() {
+  clearTimeout(timer)
+  timer = setTimeout(flushSettings, 400)
+}
+
+export function addRecent(root: string, path: string) {
+  const others = settings.recent.filter((item) => item.root !== root || item.path !== path)
+  settings.recent = [{ root, path, at: Date.now() }, ...others].slice(0, 4)
+  saveSettings()
+}

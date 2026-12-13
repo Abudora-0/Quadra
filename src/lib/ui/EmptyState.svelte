@@ -1,13 +1,15 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import Icon from './Icon.svelte'
 
-  let { icon, title, text }: { icon: string; title: string; text: string } = $props()
+  let { icon, title, text, children }: { icon: string; title: string; text: string; children?: Snippet } = $props()
 </script>
 
 <div class="empty">
   <span class="badge"><Icon name={icon} size={26} /></span>
   <h2>{title}</h2>
   <p>{text}</p>
+  {#if children}<div class="actions">{@render children()}</div>{/if}
 </div>
 
 <style>
@@ -30,6 +32,9 @@
     background: var(--raised);
     border: 1px solid var(--border);
     color: var(--accent);
+  }
+  .actions {
+    margin-top: 16px;
   }
   h2 {
     margin: 18px 0 6px;

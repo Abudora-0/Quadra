@@ -2,6 +2,10 @@
   import TitleBar from '../frame/TitleBar.svelte'
   import { memory } from '../memory.svelte'
   import { go, type Screen } from '../nav.svelte'
+  import { megabytes, python } from '../pack.svelte'
+  import { initProject, openFile, openProject, project, report } from '../project.svelte'
+  import { settings, type Recent } from '../settings.svelte'
+  import { languageFor } from '../theme/themes'
   import Icon from '../ui/Icon.svelte'
 
   const tiles: { screen: Screen; title: string; text: string; icon: string; color: string; round: boolean }[] = [
@@ -39,6 +43,26 @@
     },
   ]
 
+  function when(at: number) {
+    const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+    const days = Math.round((day(new Date()) - day(new Date(at))) / 86_400_000)
+    if (days === 0) return 'Today'
+    if (days === 1) return 'Yesterday'
+    const format: Intl.DateTimeFormatOptions = days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' }
+    return new Date(at).toLocaleDateString('en-GB', format)
+  }
+
+  async function reopen(item: Recent) {
+    go('code')
+    try {
+      await initProject()
+      if (project.root !== item.root) await openProject(item.root)
+      if (project.root === item.root) await openFile(item.path)
+    } catch (error) {
+      report(error)
+    }
+  }
+
   const templates = ['Blank script', 'Class and main', 'SQL practice database', 'ER diagram', 'Static website']
 </script>
 
@@ -71,7 +95,18 @@
     <section class="side">
       <div class="card recent">
         <div class="label">Recent</div>
-        <p>Files you open will show up here.</p>
+        {#each settings.recent as item (item.root + item.path)}
+          <button class="item" onclick={() => reopen(item)}>
+            <span class="dot" style:background={languageFor(item.path)?.dot ?? 'var(--muted)'}></span>
+            <span class="what">
+              <span class="file">{item.path.split('/').pop()}</span>
+              <span class="meta">{languageFor(item.path)?.name ?? 'File'}, {item.root.split(/[\\/]/).pop()}</span>
+            </span>
+            <span class="meta">{when(item.at)}</span>
+          </button>
+        {:else}
+          <p>Files you open will show up here.</p>
+        {/each}
       </div>
 
       <div class="card">
@@ -87,7 +122,7 @@
         <span>
           <span class="pc-title">On this PC</span>
           <span class="pc-text">
-            No packs yet{#if memory.mb !== null}&nbsp; · &nbsp;RAM {memory.mb} MB{/if}
+            {python.status?.installed ? `1 pack, ${megabytes(python.status.disk_bytes)} MB` : 'No packs yet'}{#if memory.mb !== null}&nbsp; · &nbsp;RAM {memory.mb} MB{/if}
           </span>
         </span>
         <span class="link">Manage packs</span>
@@ -213,6 +248,46 @@
     font-size: 13px;
     color: var(--muted);
   }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 52px;
+    margin: 0 -8px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 16px;
+    background: transparent;
+    text-align: left;
+  }
+  .item:hover {
+    background: var(--raised);
+  }
+  .item:first-of-type {
+    margin-top: 8px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    flex: none;
+    border-radius: 50%;
+  }
+  .what {
+    flex: 1;
+    min-width: 0;
+  }
+  .file {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .what .meta {
+    display: block;
+  }
+  .meta {
+    font-size: 12px;
+    color: var(--muted);
+  }
   .templates {
     display: flex;
     flex-wrap: wrap;
@@ -280,6 +355,9 @@
     }
     .recent {
       min-height: 140px;
+    }
+    .item {
+      height: 44px;
     }
   }
   @media (max-height: 680px) {

@@ -1,6 +1,8 @@
 //! RAM used by Quadra and every process it started (WebView2 runs several).
 
 use std::mem::{size_of, zeroed};
+use crate::runner::Runner;
+use tauri::State;
 use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
@@ -11,13 +13,14 @@ use windows_sys::Win32::System::ProcessStatus::{
 use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 
 #[tauri::command]
-pub fn memory_mb() -> u64 {
-    let bytes: usize = process_tree().into_iter().map(private_bytes).sum();
+pub fn memory_mb(runner: State<'_, Runner>) -> u64 {
+    let tree = process_tree(runner.child_pid());
+    let bytes: usize = tree.into_iter().map(private_bytes).sum();
     (bytes / (1024 * 1024)) as u64
 }
 
-/// This process id plus all of its descendants.
-fn process_tree() -> Vec<u32> {
+/// This process id plus all of its descendants, except the user's own program.
+fn process_tree(skip: Option<u32>) -> Vec<u32> {
     let mut all = Vec::new();
     // SAFETY: the snapshot handle is checked and closed, and dwSize is set as the API requires.
     unsafe {
@@ -39,7 +42,7 @@ fn process_tree() -> Vec<u32> {
     while i < tree.len() {
         let parent = tree[i];
         for &(pid, ppid) in &all {
-            if ppid == parent && !tree.contains(&pid) {
+            if ppid == parent && Some(pid) != skip && !tree.contains(&pid) {
                 tree.push(pid);
             }
         }

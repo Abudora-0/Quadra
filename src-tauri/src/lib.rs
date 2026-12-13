@@ -1,18 +1,40 @@
+mod files;
 mod memory;
+mod packs;
+mod paths;
+mod runner;
+mod settings;
 
 use tauri::{Manager, WebviewWindowBuilder};
 
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![memory::memory_mb])
+        .plugin(tauri_plugin_dialog::init())
+        .manage(runner::Runner::default())
+        .invoke_handler(tauri::generate_handler![
+            memory::memory_mb,
+            files::ensure_project,
+            files::portable_path,
+            files::list_tree,
+            files::read_file,
+            files::write_file,
+            files::create_entry,
+            files::rename_entry,
+            files::delete_entry,
+            settings::load_settings,
+            settings::save_settings,
+            packs::python_status,
+            packs::install_python,
+            packs::cancel_install,
+            runner::run_python,
+            runner::send_input,
+            runner::end_input,
+            runner::stop_run,
+        ])
         .setup(|app| {
             // The window is built here (not from the config) so WebView2 keeps its
             // cache next to the exe instead of AppData. This keeps the app portable.
-            let data_dir = std::env::current_exe()?
-                .parent()
-                .ok_or("exe has no parent folder")?
-                .join("data")
-                .join("webview");
+            let data_dir = paths::app_dir().join("data").join("webview");
 
             let config = app.config().app.windows[0].clone();
             WebviewWindowBuilder::from_config(app.handle(), &config)?

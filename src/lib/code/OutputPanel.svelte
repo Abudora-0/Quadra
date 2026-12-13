@@ -1,0 +1,362 @@
+<script lang="ts">
+  import { megabytes, python, cancelInstall } from '../pack.svelte'
+  import { openFile, project } from '../project.svelte'
+  import { clearOutput, endInput, installAndRun, output, outputText, run, send } from '../run.svelte'
+  import { projectState, saveSettings } from '../settings.svelte'
+
+  let tab = $state<'output' | 'input' | 'problems'>('output')
+  let line = $state('')
+  let copied = $state(false)
+  let box = $state<HTMLDivElement>()
+  let stdin = $state<HTMLInputElement>()
+  let follow = true
+  let wasRunning = false
+
+  const segments = $derived(output())
+  const saved = $derived(project.active ? (projectState(project.root).inputs[project.active] ?? '') : '')
+  const progress = $derived(python.progress)
+
+  // Stay at the bottom unless the user scrolled up to read
+  $effect(() => {
+    segments
+    if (box && follow) box.scrollTop = box.scrollHeight
+  })
+
+  $effect(() => {
+    if (run.running || run.waitingFor) tab = 'output'
+    if (run.running) {
+      follow = true
+      // Wait for the box to become enabled
+      queueMicrotask(() => stdin?.focus())
+    } else if (wasRunning && (document.activeElement === stdin || document.activeElement === document.body)) {
+      // Give the keyboard back to the editor
+      document.querySelector<HTMLElement>('.cm-content')?.focus()
+    }
+    wasRunning = run.running
+  })
+
+  function submit(e: SubmitEvent) {
+    e.preventDefault()
+    if (!run.running) return
+    send(line)
+    line = ''
+    follow = true
+  }
+
+  function stdinKeys(e: KeyboardEvent) {
+    if (e.ctrlKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      endInput()
+    }
+  }
+
+  function saveInput(value: string) {
+    if (!project.active) return
+    projectState(project.root).inputs[project.active] = value
+    saveSettings()
+  }
+
+  async function copy() {
+    await navigator.clipboard.writeText(outputText())
+    copied = true
+    setTimeout(() => (copied = false), 1200)
+  }
+</script>
+
+<section aria-label="Output">
+  <div class="bar">
+    <div role="tablist">
+      <button role="tab" aria-selected={tab === 'output'} onclick={() => (tab = 'output')}>Output</button>
+      <button role="tab" aria-selected={tab === 'input'} onclick={() => (tab = 'input')}>
+        Input{#if saved}<span class="marker" title="This file has saved input"></span>{/if}
+      </button>
+      <button role="tab" aria-selected={tab === 'problems'} onclick={() => (tab = 'problems')}>
+        Problems {run.problem ? 1 : 0}
+      </button>
+    </div>
+    <div class="tools">
+      <button disabled={!segments.length || run.running} onclick={clearOutput}>Clear</button>
+      <button disabled={!segments.length} onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+      <button disabled title="Export is not available yet">Export as image</button>
+    </div>
+  </div>
+
+  {#if tab === 'output'}
+    <div
+      class="console"
+      bind:this={box}
+      onscroll={() => (follow = !!box && box.scrollHeight - box.scrollTop - box.clientHeight < 24)}
+    >
+      {#if run.waitingFor || python.installing}
+        <div class="install">
+          {#if python.installing}
+            <strong>
+              {progress?.stage === 'verify'
+                ? 'Checking the download'
+                : progress?.stage === 'unpack'
+                  ? 'Unpacking Python'
+                  : 'Downloading Python'}
+            </strong>
+            <div
+              class="meter"
+              role="progressbar"
+              aria-label="Download progress"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow={progress ? Math.round((progress.done / progress.total) * 100) : 0}
+            >
+              <span style:width="{progress ? (progress.done / progress.total) * 100 : 0}%"></span>
+            </div>
+            <div class="row">
+              <span>{megabytes(progress?.done ?? 0)} of {megabytes(progress?.total ?? python.status?.download_bytes ?? 0)} MB</span>
+              {#if !progress || progress.stage === 'download'}
+                <button class="btn" onclick={cancelInstall}>Cancel</button>
+              {/if}
+            </div>
+          {:else}
+            <strong>Python is not installed yet</strong>
+            <p>
+              A {megabytes(python.status?.download_bytes ?? 0)} MB download from python.org. It stays inside the Quadra folder.
+            </p>
+            {#if python.error}<p class="error" role="alert">{python.error}</p>{/if}
+            <div class="row">
+              <button class="btn primary" onclick={installAndRun}>{python.error ? 'Try again' : 'Install and run'}</button>
+              <button class="btn" onclick={() => (run.waitingFor = null)}>Not now</button>
+            </div>
+          {/if}
+        </div>
+      {:else if segments.length}
+        <pre>{#each segments as segment (segment.id)}<span class={segment.kind}>{segment.text}</span>{/each}</pre>
+      {:else}
+        <p class="hint">Press F5 to run the open file. Its output appears here.</p>
+      {/if}
+    </div>
+  {:else if tab === 'input'}
+    <div class="console">
+      {#if project.active}
+        <textarea
+          aria-label="Input for the program"
+          placeholder={'Text typed into the program when it starts, one line for each input().\nIt is saved with this file.'}
+          spellcheck="false"
+          value={saved}
+          oninput={(e) => saveInput(e.currentTarget.value)}
+        ></textarea>
+      {:else}
+        <p class="hint">Open a file to save input for it.</p>
+      {/if}
+    </div>
+  {:else}
+    <div class="console">
+      {#if run.problem}
+        <button class="problem" onclick={() => run.problem && openFile(run.problem.path, run.problem.line)}>
+          <span class="error">{run.problem.message}</span>
+          <span>{run.problem.path}, line {run.problem.line}</span>
+        </button>
+      {:else}
+        <p class="hint">No problems found in the last run.</p>
+      {/if}
+    </div>
+  {/if}
+
+  <form onsubmit={submit}>
+    <label for="stdin">STDIN</label>
+    <input
+      id="stdin"
+      bind:this={stdin}
+      bind:value={line}
+      onkeydown={stdinKeys}
+      disabled={!run.running}
+      autocomplete="off"
+      spellcheck="false"
+      placeholder={run.running ? 'Type input for the program and press Enter' : 'Run the program to type input'}
+    />
+    <button type="button" disabled={!run.running} onclick={endInput} title="Tell the program there is no more input (Ctrl+Z)">
+      End input
+    </button>
+  </form>
+</section>
+
+<style>
+  section {
+    height: 228px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+  }
+  .bar {
+    height: 40px;
+    flex: none;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  [role='tablist'] {
+    display: flex;
+    gap: 18px;
+  }
+  [role='tab'] {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  [role='tab'][aria-selected='true'] {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .marker {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tools button,
+  form button {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border-strong);
+    background: transparent;
+    color: var(--soft);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .tools button:hover:enabled,
+  form button:hover:enabled {
+    background: var(--raised);
+  }
+  .console {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 16px;
+    font: 13px/22px var(--mono);
+  }
+  pre {
+    margin: 0;
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+    cursor: text;
+  }
+  .command,
+  .note {
+    color: var(--muted);
+  }
+  .in {
+    color: var(--syn-number);
+  }
+  .err,
+  .fail,
+  .error {
+    color: var(--danger);
+  }
+  .ok {
+    color: var(--syn-string);
+  }
+  .hint {
+    margin: 0;
+    font-family: var(--ui);
+    color: var(--muted);
+  }
+  textarea {
+    flex: 1;
+    min-height: 0;
+    resize: none;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+  }
+  textarea:focus-visible {
+    outline: 1px solid var(--border-strong);
+    outline-offset: 4px;
+  }
+  .problem {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    text-align: left;
+    color: var(--muted);
+  }
+  .problem:hover {
+    background: var(--raised);
+  }
+  .install {
+    max-width: 420px;
+    margin: auto;
+    font-family: var(--ui);
+    text-align: center;
+  }
+  .install strong {
+    font-size: 15px;
+  }
+  .install p {
+    margin: 4px 0 10px;
+    line-height: 19px;
+    color: var(--muted);
+  }
+  .install p.error {
+    color: var(--danger);
+  }
+  .row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+  }
+  .meter {
+    width: 320px;
+    height: 6px;
+    margin: 12px auto;
+    border-radius: 3px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .meter span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  form {
+    height: 44px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  input {
+    flex: 1;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    font: 13px var(--mono);
+  }
+</style>

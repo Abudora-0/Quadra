@@ -1,34 +1,103 @@
 <script lang="ts">
+  import { isTauri } from '@tauri-apps/api/core'
+  import { onMount } from 'svelte'
+  import { chooseFolder, hasProject, newEntry, parentOf } from '../code/actions'
+  import CodeEditor from '../code/CodeEditor.svelte'
+  import FileTree from '../code/FileTree.svelte'
+  import OutputPanel from '../code/OutputPanel.svelte'
   import ToolFrame from '../frame/ToolFrame.svelte'
   import { app, setLanguage } from '../nav.svelte'
-  import { languages } from '../theme/themes'
+  import { megabytes, python } from '../pack.svelte'
+  import { allFiles, closeTab, flushAll, initProject, openFile, project } from '../project.svelte'
+  import { canRun, run, start, stop } from '../run.svelte'
+  import { languageFor, languages, type Language } from '../theme/themes'
+  import { dialog } from '../ui/prompts.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
   import Icon from '../ui/Icon.svelte'
 
   const language = $derived(app.language)
+  const runnable = $derived(canRun(project.active))
+
+  const packLabel = $derived.by(() => {
+    if (language.name !== 'Python') return language.pack
+    if (!python.status) return 'Python pack'
+    const { installed, version, disk_bytes } = python.status
+    return installed ? `Python ${version} pack, ${megabytes(disk_bytes)} MB` : `Python ${version} pack, not installed`
+  })
+
+  onMount(() => {
+    if (isTauri()) initProject()
+  })
+
+  const speaks = (path: string, item: Language) => languageFor(path)?.name === item.name
+
+  /** Retint, and show a file in that language if the project has one. */
+  function chooseLanguage(item: Language) {
+    setLanguage(item.name)
+    const path =
+      (project.active && speaks(project.active, item) ? project.active : undefined) ??
+      project.tabs.find((tab) => speaks(tab, item)) ??
+      allFiles().find((file) => speaks(file.path, item))?.path
+    if (path) openFile(path)
+    else project.active = null
+  }
+
+  const newFile = (name = '') => newEntry(project.active ? parentOf(project.active) : '', false, name)
+
+  function step(by: number) {
+    const count = project.tabs.length
+    if (!count) return
+    const index = project.active ? project.tabs.indexOf(project.active) : 0
+    openFile(project.tabs[(index + by + count) % count])
+  }
+
+  function shortcuts(e: KeyboardEvent) {
+    if (dialog.question) return
+    const key = e.key.toLowerCase()
+    if (e.key === 'F5') {
+      if (e.shiftKey) stop()
+      else start()
+    } else if (!e.ctrlKey || e.altKey) return
+    else if (key === 'tab') step(e.shiftKey ? -1 : 1)
+    else if (key === 's') flushAll()
+    else if (key === 'n' && hasProject()) newFile()
+    else if (key === 'o') chooseFolder()
+    else if (key === 'w' && project.active) closeTab(project.active)
+    else return
+    e.preventDefault()
+  }
 </script>
 
-<ToolFrame logoAccent={language.theme.accent} statusLeft={language.pack} statusCenter="UTF-8">
+<!-- Capture phase, so the editor does not use these keys first -->
+<svelte:window onkeydowncapture={shortcuts} />
+
+<ToolFrame
+  logoAccent={language.theme.accent}
+  statusLeft={packLabel}
+  statusCenter={project.active ? `Ln ${project.cursor.line}, Col ${project.cursor.column}  ·  UTF-8` : ''}
+>
   {#snippet center()}
     {#each languages as item}
-      <button class="chip" aria-pressed={item.name === language.name} onclick={() => setLanguage(item.name)}>
+      <button class="chip" aria-pressed={item.name === language.name} onclick={() => chooseLanguage(item)}>
         <span class="dot" style:background={item.dot}></span>{item.name}
       </button>
     {/each}
   {/snippet}
 
   {#snippet actions()}
-    <button class="btn" disabled>Stop</button>
-    <button class="btn primary" disabled title="Running code is not available yet">
-      <Icon name="play" size={12} />Run
+    <button class="btn" disabled={!run.running} onclick={stop} title="Stop (Shift+F5)">Stop</button>
+    <button
+      class="btn primary"
+      disabled={!runnable || run.running}
+      onclick={() => start()}
+      title={runnable ? 'Run (F5)' : 'Only Python files can run so far'}
+    >
+      <Icon name="play" size={12} />{run.running ? 'Running' : 'Run'}
     </button>
   {/snippet}
 
   <aside aria-label="Files">
-    <div>
-      <div class="label">Project</div>
-      <p>No folder open</p>
-    </div>
+    <FileTree />
     <div class="theme">
       <div class="label">Theme</div>
       <div class="theme-row">
@@ -43,24 +112,45 @@
   </aside>
 
   <main>
-    <div class="tabs">
-      <span class="tab">{language.file}</span>
+    <div class="tabs" role="tablist" aria-label="Open files">
+      {#each project.tabs as path (path)}
+        <div class="tab" class:current={path === project.active}>
+          <button
+            role="tab"
+            aria-selected={path === project.active}
+            title={path}
+            onclick={() => openFile(path)}
+            onauxclick={(e) => e.button === 1 && closeTab(path)}
+          >
+            {path.split('/').pop()}
+          </button>
+          <button class="close" aria-label="Close {path}" title="Close (Ctrl+W)" onclick={() => closeTab(path)}>
+            <Icon name="close" size={12} />
+          </button>
+        </div>
+      {/each}
     </div>
+
+    {#if project.error}
+      <div class="error" role="alert">
+        <span>{project.error}</span>
+        <button aria-label="Dismiss" onclick={() => (project.error = '')}><Icon name="close" size={12} /></button>
+      </div>
+    {/if}
+
     <div class="editor">
-      <EmptyState icon="code" title="Editor coming next" text="Writing, saving and running files arrive in the next build." />
+      {#if project.active}
+        <CodeEditor />
+      {:else}
+        <EmptyState icon="code" title="No {language.name} file open" text="Pick a file on the left, or start a new one.">
+          <button class="btn primary" disabled={!hasProject()} onclick={() => newFile(language.file)}>
+            New {language.name} file
+          </button>
+        </EmptyState>
+      {/if}
     </div>
-    <section class="output" aria-label="Output">
-      <div class="output-bar">
-        <span class="current">Output</span>
-        <span>Input</span>
-        <span>Problems 0</span>
-      </div>
-      <div class="console">$ {language.command}</div>
-      <div class="stdin">
-        <label for="stdin">STDIN</label>
-        <input id="stdin" disabled placeholder="Type input for the program and press Enter" />
-      </div>
-    </section>
+
+    <OutputPanel />
   </main>
 </ToolFrame>
 
@@ -70,24 +160,20 @@
     flex: none;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    gap: 10px;
     padding: 16px 10px;
     background: var(--editor);
     border-right: 1px solid var(--border);
   }
-  aside .label {
-    padding: 0 8px;
-  }
-  aside p {
-    margin: 6px 8px;
-    font-size: 13px;
-    color: var(--muted);
-  }
   .theme {
+    flex: none;
     padding: 12px 4px;
     border-radius: 14px;
     border: 1px solid var(--border);
     background: var(--raised);
+  }
+  .theme .label {
+    padding: 0 8px;
   }
   .theme-row {
     display: flex;
@@ -113,79 +199,89 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
+    background: var(--editor);
   }
   .tabs {
     height: 40px;
     flex: none;
     display: flex;
     align-items: flex-end;
+    gap: 2px;
     padding: 0 12px;
+    overflow: auto hidden;
+    background: var(--bg);
     border-bottom: 1px solid var(--border);
+  }
+  .tabs::-webkit-scrollbar {
+    height: 4px;
   }
   .tab {
     height: 38px;
-    padding: 0 16px;
+    flex: none;
     display: flex;
     align-items: center;
-    border-bottom: 2px solid var(--accent);
-    font-size: 13px;
+    padding-right: 6px;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+  }
+  .tab.current {
+    border-color: var(--accent);
+    color: var(--text);
     font-weight: 600;
+  }
+  .tab button {
+    border: 0;
+    background: transparent;
+    font-size: 13px;
+  }
+  .tab [role='tab'] {
+    height: 100%;
+    padding: 0 6px 0 14px;
+  }
+  .tab [role='tab']:focus-visible {
+    outline-offset: -3px;
+  }
+  .close,
+  .error button {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    padding: 0;
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+  }
+  .close {
+    opacity: 0;
+  }
+  .tab:hover .close,
+  .tab.current .close,
+  .close:focus-visible {
+    opacity: 1;
+  }
+  .close:hover {
+    background: var(--raised) !important;
+  }
+  .error {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--raised);
+    font-size: 13px;
+    color: var(--danger);
+    user-select: text;
+  }
+  .error button {
+    border: 0;
+    background: transparent;
   }
   .editor {
     flex: 1;
     min-height: 0;
     display: flex;
-    background: var(--editor);
-  }
-  .output {
-    height: 228px;
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    background: var(--panel);
-    border-top: 1px solid var(--border);
-  }
-  .output-bar {
-    height: 40px;
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    padding: 0 16px;
-    border-bottom: 1px solid var(--border);
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .current {
-    color: var(--text);
-    font-weight: 600;
-  }
-  .console {
-    flex: 1;
-    min-height: 0;
-    padding: 12px 16px;
-    font: 13px/22px var(--mono);
-    color: var(--muted);
-  }
-  .stdin {
-    height: 44px;
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 0 16px;
-    border-top: 1px solid var(--border);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
-  }
-  .stdin input {
-    flex: 1;
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 7px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg);
-    font-size: 13px;
   }
 </style>

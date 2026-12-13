@@ -8,14 +8,11 @@ export function behaveLikeNativeApp() {
   if (import.meta.env.DEV) return
 
   // Reload, find, print, caret browsing and page zoom
-  window.addEventListener(
-    'keydown',
-    (e) => {
-      const key = e.key.toLowerCase()
-      const ctrlBlocked = e.ctrlKey && ['r', 'f', 'g', 'p', 'u', 'j', '+', '-', '=', '0'].includes(key)
-      if (ctrlBlocked || key === 'f5' || key === 'f7' || key === 'f3') e.preventDefault()
-    },
-    { capture: true },
-  )
+  // Runs after the editor has seen the key, so its own Ctrl+F and friends still work
+  window.addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase()
+    const ctrlBlocked = e.ctrlKey && ['r', 'f', 'g', 'p', 'u', 'j', '+', '-', '=', '0'].includes(key)
+    if (ctrlBlocked || key === 'f5' || key === 'f7' || key === 'f3') e.preventDefault()
+  })
   window.addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: false })
 }

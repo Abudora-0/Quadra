@@ -10,6 +10,10 @@
     sliders:
       'M4 8h10M18 8h2M4 16h2M10 16h10M18 8a2 2 0 11-4 0 2 2 0 014 0zM10 16a2 2 0 11-4 0 2 2 0 014 0z',
     play: 'M7 5l12 7-12 7z',
+    newFile: 'M13 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V9l-6-6zv6h6M12 12v6M9 15h6',
+    folder: 'M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2V7z',
+    chevron: 'M9 6l6 6-6 6',
+    close: 'M6 6l12 12M18 6L6 18',
   }
 
   let { name, size = 22, stroke = 1.7 }: { name: string; size?: number; stroke?: number } = $props()
