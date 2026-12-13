@@ -38,7 +38,7 @@
         { id: 'gcc', name: 'GCC 13 (MinGW)', note: 'C and C++', dot: '#6EB1FF' },
         { id: 'dotnet', name: '.NET 10 SDK', note: 'C#', dot: '#A478E0' },
         { id: 'jdk', name: 'JDK 21', note: 'Java', dot: '#FF7A6B' },
-        { id: 'node', name: 'Node 26', note: 'JavaScript and EJS', dot: '#F0D34A' },
+        { id: 'node', name: 'Node 26', note: 'JavaScript', dot: '#F0D34A' },
         { id: 'typescript', name: 'TypeScript 7', note: 'runs on Node', dot: '#4F8FDB' },
         { id: 'php', name: 'PHP 8.3', note: 'php.net', dot: '#8A91D6' },
       ],

@@ -89,4 +89,8 @@ export const api = {
   sendInput: (text: string) => invoke<void>('send_input', { text }),
   endInput: () => invoke<void>('end_input'),
   stopRun: () => invoke<void>('stop_run'),
+
+  /** Returns the port the project is served on */
+  startPreview: (root: string) => invoke<number>('start_preview', { root }),
+  openInBrowser: (path: string) => invoke<void>('open_in_browser', { path }),
 }

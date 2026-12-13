@@ -1,7 +1,7 @@
 <script lang="ts">
   import TitleBar from '../frame/TitleBar.svelte'
   import { memory } from '../memory.svelte'
-  import { newFromTemplate, templateNames, templatesFor, type Template } from '../code/templates'
+  import { createWebsite, newFromTemplate, templateNames, templatesFor, type Template } from '../code/templates'
   import { go, setLanguage, type Screen } from '../nav.svelte'
   import { packs, readableSize } from '../packs.svelte'
   import { initProject, openFile, openProject, project, report } from '../project.svelte'
@@ -38,7 +38,7 @@
     {
       screen: 'preview',
       title: 'Live preview',
-      text: 'HTML, CSS, JavaScript, PHP and EJS pages as you type',
+      text: 'HTML, CSS, JavaScript and PHP pages as you type',
       icon: 'window',
       color: '#E4EEE9',
       round: false,
@@ -74,7 +74,13 @@
   })
 
   // The rest need tools that are not built yet
-  const later = ['SQL practice database', 'ER diagram', 'Static website']
+  const later = ['SQL practice database', 'ER diagram']
+
+  async function newWebsite() {
+    go('preview')
+    await initProject()
+    await createWebsite()
+  }
 
   /** Ask which language, then make the file. */
   function pickLanguage(event: MouseEvent, template: Template) {
@@ -144,6 +150,7 @@
           {#each templateNames as name}
             <button onclick={(e) => pickLanguage(e, name)}>{name}</button>
           {/each}
+          <button onclick={newWebsite}>Static website</button>
           {#each later as name}
             <button disabled title="Not available yet">{name}</button>
           {/each}

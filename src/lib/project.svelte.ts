@@ -27,6 +27,9 @@ export const project = $state({
   active: null as string | null,
   /** Bumped when the editor has to reload a document it already shows */
   version: 0,
+  /** Bumped when files on disk change, so the live preview reloads */
+  saves: 0,
+  unsaved: false,
   jumpTo: null as number | null,
   cursor: { line: 1, column: 1 },
   error: '',
@@ -130,6 +133,7 @@ function newState(doc: Doc, text: string) {
     showCursor(state)
     if (changed) {
       doc.dirty = true
+      project.unsaved = true
       clearTimeout(doc.timer)
       doc.timer = setTimeout(() => save(doc), SAVE_DELAY_MS)
     }
@@ -160,6 +164,8 @@ function save(doc: Doc): Promise<void> {
     try {
       await api.writeFile(project.root, doc.path, { text: written.toString(), bom: doc.bom, crlf: doc.crlf })
       if (doc.state.doc === written) doc.dirty = false
+      project.unsaved = [...docs.values()].some((other) => other.dirty)
+      project.saves++
     } catch (error) {
       report(`Could not save ${doc.path}: ${error}`)
     }
@@ -201,6 +207,7 @@ export async function createEntry(path: string, dir: boolean, text = '') {
   await api.createEntry(project.root, path, dir)
   if (text) await api.writeFile(project.root, path, { text, bom: false, crlf: false })
   project.tree = await api.listTree(project.root)
+  project.saves++
   if (!dir) await openFile(path)
 }
 
@@ -214,6 +221,7 @@ export async function renameEntry(from: string, to: string) {
   await api.renameEntry(project.root, from, to)
   moved.forEach(drop)
   project.tree = await api.listTree(project.root)
+  project.saves++
 
   const state = projectState(project.root)
   const renamed = (path: string) => (path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path)
@@ -232,6 +240,7 @@ export async function deleteEntry(path: string) {
   await api.deleteEntry(project.root, path)
   tabsUnder(path).forEach(drop)
   project.tree = await api.listTree(project.root)
+  project.saves++
   settings.recent = settings.recent.filter(
     (item) => item.root !== project.root || (item.path !== path && !item.path.startsWith(`${path}/`)),
   )

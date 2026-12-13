@@ -1,5 +1,5 @@
 /** Starter files. Java needs the class named after the file, so each takes the name. */
-import { createEntry, findNode, project, report } from '../project.svelte'
+import { createEntry, findNode, openFile, project, report } from '../project.svelte'
 import type { Language } from '../theme/themes'
 import { ask } from '../ui/prompts.svelte'
 import { parentOf, problemWith } from './actions'
@@ -240,4 +240,97 @@ export function newFromTemplate(language: Language, template: Template) {
       await createEntry(folder ? `${folder}/${name}` : name, false, source(stem))
     },
   })
+}
+
+const website: Record<string, string> = {
+  'style.css': lines(
+    'body {',
+    '  margin: 0;',
+    '  min-height: 100vh;',
+    '  display: grid;',
+    '  place-items: center;',
+    '  font-family: "Segoe UI", sans-serif;',
+    '  background: #f4f7f2;',
+    '  color: #12302f;',
+    '}',
+    '',
+    '.card {',
+    '  width: min(380px, 90vw);',
+    '  box-sizing: border-box;',
+    '  padding: 28px;',
+    '  border: 1px solid #d4e2dc;',
+    '  border-radius: 20px;',
+    '  background: #fff;',
+    '}',
+    '',
+    '.average {',
+    '  font-size: 64px;',
+    '  font-weight: 700;',
+    '  margin: 8px 0 18px;',
+    '}',
+    '',
+    'li {',
+    '  display: flex;',
+    '  justify-content: space-between;',
+    '  padding: 6px 0;',
+    '}',
+    '',
+    'ul {',
+    '  list-style: none;',
+    '  margin: 0;',
+    '  padding: 0;',
+    '}',
+  ),
+  'app.js': lines(
+    'const students = [',
+    "  { name: 'Sara', mark: 83 },",
+    "  { name: 'Omar', mark: 74 },",
+    ']',
+    '',
+    'const average = students.reduce((sum, s) => sum + s.mark, 0) / students.length',
+    "document.querySelector('#average').textContent = average.toFixed(1)",
+    '',
+    'for (const student of students) {',
+    "  const row = document.createElement('li')",
+    '  row.textContent = student.name',
+    "  row.append(Object.assign(document.createElement('strong'), { textContent: student.mark }))",
+    "  document.querySelector('#students').append(row)",
+    '}',
+    '',
+    "console.log('average computed:', average.toFixed(1))",
+  ),
+  // Last, so it is the file left open
+  'index.html': lines(
+    '<!doctype html>',
+    '<html lang="en">',
+    '  <head>',
+    '    <meta charset="utf-8">',
+    '    <meta name="viewport" content="width=device-width, initial-scale=1">',
+    '    <title>Class average</title>',
+    '    <link rel="stylesheet" href="style.css">',
+    '  </head>',
+    '  <body>',
+    '    <main class="card">',
+    '      <h1>Class average</h1>',
+    '      <p class="average" id="average"></p>',
+    '      <ul id="students"></ul>',
+    '    </main>',
+    '    <script src="app.js"></script>',
+    '  </body>',
+    '</html>',
+  ),
+}
+
+/** A small page to start from, in its own folder if the project already has one. */
+export async function createWebsite() {
+  if (!project.root) return
+  try {
+    let folder = ''
+    const taken = () => Object.keys(website).some((name) => findNode(folder + name))
+    for (let n = 1; taken(); n++) folder = n === 1 ? 'website/' : `website${n}/`
+    for (const [name, text] of Object.entries(website)) await createEntry(folder + name, false, text)
+    await openFile(`${folder}index.html`)
+  } catch (error) {
+    report(error)
+  }
 }

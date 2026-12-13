@@ -72,6 +72,8 @@
     copied = true
     setTimeout(() => (copied = false), 1200)
   }
+  // A web page is shown in the live preview, not run
+  const webPage = $derived(/\.(html?|css)$/i.test(project.active ?? ''))
 </script>
 
 <section aria-label="Output">
@@ -150,7 +152,11 @@
       {:else if segments.length}
         <pre>{#each segments as segment (segment.id)}<span class={segment.kind}>{segment.text}</span>{/each}</pre>
       {:else}
-        <p class="hint">Press F5 to run the open file. Its output appears here.</p>
+        <p class="hint">
+          {webPage
+            ? 'Press F5 to see the page in Live preview.'
+            : 'Press F5 to run the open file. Its output appears here.'}
+        </p>
       {/if}
     </div>
   {:else if tab === 'input'}

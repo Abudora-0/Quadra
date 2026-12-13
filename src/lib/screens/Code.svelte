@@ -6,7 +6,7 @@
   import FileTree from '../code/FileTree.svelte'
   import OutputPanel from '../code/OutputPanel.svelte'
   import ToolFrame from '../frame/ToolFrame.svelte'
-  import { app, setLanguage } from '../nav.svelte'
+  import { app, go, setLanguage } from '../nav.svelte'
   import { megabytes, packInfo, packStatus } from '../packs.svelte'
   import { allFiles, closeTab, flushAll, initProject, openFile, project } from '../project.svelte'
   import { canRun, run, start, stop } from '../run.svelte'
@@ -18,6 +18,9 @@
 
   const language = $derived(app.language)
   const runnable = $derived(canRun(project.active))
+  // A web page is not run, it is shown in the live preview
+  const webPage = $derived(/\.(html?|css)$/i.test(project.active ?? ''))
+  const play = () => (webPage ? go('preview') : start())
 
   function describe(id: string) {
     const pack = packStatus(id)
@@ -59,7 +62,7 @@
     const key = e.key.toLowerCase()
     if (e.key === 'F5') {
       if (e.shiftKey) stop()
-      else start()
+      else play()
     } else if (!e.ctrlKey || e.altKey) return
     else if (key === 'tab') step(e.shiftKey ? -1 : 1)
     else if (key === 's') flushAll()
@@ -91,11 +94,11 @@
     <button class="btn" disabled={!run.running} onclick={stop} title="Stop (Shift+F5)">Stop</button>
     <button
       class="btn primary"
-      disabled={!runnable || run.running}
-      onclick={() => start()}
-      title={runnable ? 'Run (F5)' : 'Open a code file to run it'}
+      disabled={!webPage && (!runnable || run.running)}
+      onclick={play}
+      title={webPage ? 'Open in Live preview (F5)' : runnable ? 'Run (F5)' : 'Open a code file to run it'}
     >
-      <Icon name="play" size={12} />{run.compiling ? 'Building' : run.running ? 'Running' : 'Run'}
+      <Icon name="play" size={12} />{webPage ? 'Preview' : run.compiling ? 'Building' : run.running ? 'Running' : 'Run'}
     </button>
   {/snippet}
 

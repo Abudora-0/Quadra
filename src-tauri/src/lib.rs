@@ -6,6 +6,7 @@ mod languages;
 mod memory;
 mod packs;
 mod paths;
+mod preview;
 mod runner;
 mod settings;
 
@@ -15,6 +16,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(runner::Runner::default())
+        .manage(preview::Preview::default())
         .invoke_handler(tauri::generate_handler![
             memory::memory_mb,
             files::ensure_project,
@@ -40,6 +42,8 @@ pub fn run() {
             runner::send_input,
             runner::end_input,
             runner::stop_run,
+            preview::start_preview,
+            preview::open_in_browser,
         ])
         .setup(|app| {
             // The window is built here (not from the config) so WebView2 keeps its

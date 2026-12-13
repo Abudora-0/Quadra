@@ -26,19 +26,19 @@ use windows_sys::Win32::System::JobObjects::{
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// Output is sent in batches, so a runaway print loop cannot freeze the window.
 const BATCH_TIME: Duration = Duration::from_millis(40);
 const BATCH_BYTES: usize = 64 * 1024;
 
-struct Job(HANDLE);
+pub struct Job(HANDLE);
 
 // SAFETY: a job handle may be used from any thread
 unsafe impl Send for Job {}
 unsafe impl Sync for Job {}
 
 impl Job {
-    fn new() -> Option<Job> {
+    pub fn new() -> Option<Job> {
         // SAFETY: the handle is checked, and the struct is passed with its own size
         unsafe {
             let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
@@ -58,12 +58,12 @@ impl Job {
         }
     }
 
-    fn add(&self, child: &Child) -> bool {
+    pub fn add(&self, child: &Child) -> bool {
         // SAFETY: both handles are alive for the duration of the call
         unsafe { AssignProcessToJobObject(self.0, child.as_raw_handle() as HANDLE) != 0 }
     }
 
-    fn kill(&self) {
+    pub fn kill(&self) {
         // SAFETY: the handle is valid until drop
         unsafe { TerminateJobObject(self.0, 1) };
     }
