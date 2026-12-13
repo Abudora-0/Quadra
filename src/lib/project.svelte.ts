@@ -197,8 +197,9 @@ export async function closeTab(path: string) {
   else remember()
 }
 
-export async function createEntry(path: string, dir: boolean) {
+export async function createEntry(path: string, dir: boolean, text = '') {
   await api.createEntry(project.root, path, dir)
+  if (text) await api.writeFile(project.root, path, { text, bom: false, crlf: false })
   project.tree = await api.listTree(project.root)
   if (!dir) await openFile(path)
 }

@@ -1,6 +1,8 @@
+mod catalog;
 mod detect;
 mod download;
 mod files;
+mod languages;
 mod memory;
 mod packs;
 mod paths;
@@ -34,7 +36,7 @@ pub fn run() {
             packs::forget_existing_install,
             packs::set_pack_options,
             packs::set_packs_dir,
-            runner::run_python,
+            runner::run_file,
             runner::send_input,
             runner::end_input,
             runner::stop_run,

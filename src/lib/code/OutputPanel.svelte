@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { cancelInstall, megabytes, packs, packStatus } from '../packs.svelte'
+  import { cancelInstall, megabytes, packInfo, packs, packStatus } from '../packs.svelte'
   import { openFile, project } from '../project.svelte'
-  import { clearOutput, endInput, installAndRun, output, useFoundAndRun, outputText, run, send } from '../run.svelte'
+  import { clearOutput, endInput, installAndRun, missingPacks, output, useFoundAndRun, outputText, run, send } from '../run.svelte'
   import { projectState, saveSettings } from '../settings.svelte'
 
   let tab = $state<'output' | 'input' | 'problems'>('output')
@@ -15,9 +15,17 @@
   const segments = $derived(output())
   const saved = $derived(project.active ? (projectState(project.root).inputs[project.active] ?? '') : '')
   const progress = $derived(packs.progress)
-  const installing = $derived(packs.installing === 'python')
-  const download = $derived(packStatus('python')?.download_bytes ?? 0)
-  const found = $derived(packs.found.python)
+  const missing = $derived(run.waitingFor ? missingPacks(run.waitingFor) : [])
+  const installing = $derived(packs.installing ? packInfo[packs.installing].name : null)
+  const names = $derived(missing.map((id) => packInfo[id].name).join(' and '))
+  const sources = $derived(missing.map((id) => packInfo[id].source).join(' and '))
+  const download = $derived(missing.reduce((total, id) => total + (packStatus(id)?.download_bytes ?? 0), 0))
+  const failure = $derived(missing.map((id) => packs.errors[id]).find(Boolean))
+  /** The first missing pack that this PC already has */
+  const found = $derived.by(() => {
+    const id = missing.find((id) => packs.found[id])
+    return id ? { ...packs.found[id], name: packInfo[id].name.split(' ')[0] } : null
+  })
 
   // Stay at the bottom unless the user scrolled up to read
   $effect(() => {
@@ -74,7 +82,7 @@
         Input{#if saved}<span class="marker" title="This file has saved input"></span>{/if}
       </button>
       <button role="tab" aria-selected={tab === 'problems'} onclick={() => (tab = 'problems')}>
-        Problems {run.problem ? 1 : 0}
+        Problems {run.problems.length}
       </button>
     </div>
     <div class="tools">
@@ -90,15 +98,15 @@
       bind:this={box}
       onscroll={() => (follow = !!box && box.scrollHeight - box.scrollTop - box.clientHeight < 24)}
     >
-      {#if run.waitingFor || installing}
+      {#if run.waitingFor}
         <div class="install">
           {#if installing}
             <strong>
               {progress?.stage === 'verify'
                 ? 'Checking the download'
                 : progress?.stage === 'unpack'
-                  ? 'Unpacking Python'
-                  : 'Downloading Python'}
+                  ? `Unpacking ${installing}`
+                  : `Downloading ${installing}`}
             </strong>
             <div
               class="meter"
@@ -116,21 +124,24 @@
                 <button class="btn" onclick={cancelInstall}>Cancel</button>
               {/if}
             </div>
+          {:else if packs.detecting}
+            <!-- The offer depends on what is found, so it waits rather than changing under the pointer -->
+            <p>Checking this PC for {names}</p>
           {:else}
             {#if found}
-              <strong>Python {found.version} is already on this PC</strong>
+              <strong>{found.name} {found.version} is already on this PC</strong>
               <p title={found.path}>Use it with no download, or get Quadra's own copy, {megabytes(download)} MB.</p>
             {:else}
-              <strong>Python is not installed yet</strong>
-              <p>A {megabytes(download)} MB download from python.org. It goes into Quadra's pack folder.</p>
+              <strong>{names} {missing.length > 1 ? 'are' : 'is'} not installed yet</strong>
+              <p>A {megabytes(download)} MB download from {sources}. It goes into Quadra's pack folder.</p>
             {/if}
-            {#if packs.errors.python}<p class="error" role="alert">{packs.errors.python}</p>{/if}
+            {#if failure}<p class="error" role="alert">{failure}</p>{/if}
             <div class="row">
               {#if found}
                 <button class="btn primary" onclick={useFoundAndRun}>Use it and run</button>
               {/if}
               <button class="btn" class:primary={!found} onclick={installAndRun}>
-                {packs.errors.python ? 'Try again' : found ? 'Download and run' : 'Install and run'}
+                {failure ? 'Try again' : found ? 'Download and run' : 'Install and run'}
               </button>
               <button class="btn" onclick={() => (run.waitingFor = null)}>Not now</button>
             </div>
@@ -158,14 +169,14 @@
     </div>
   {:else}
     <div class="console">
-      {#if run.problem}
-        <button class="problem" onclick={() => run.problem && openFile(run.problem.path, run.problem.line)}>
-          <span class="error">{run.problem.message}</span>
-          <span>{run.problem.path}, line {run.problem.line}</span>
+      {#each run.problems as problem}
+        <button class="problem" onclick={() => openFile(problem.path, problem.line)}>
+          <span class="error">{problem.message}</span>
+          <span class="where">{problem.path}, line {problem.line}</span>
         </button>
       {:else}
         <p class="hint">No problems found in the last run.</p>
-      {/if}
+      {/each}
     </div>
   {/if}
 
@@ -298,7 +309,11 @@
     outline: 1px solid var(--border-strong);
     outline-offset: 4px;
   }
+  .where {
+    flex: none;
+  }
   .problem {
+    flex: none;
     display: flex;
     justify-content: space-between;
     gap: 16px;

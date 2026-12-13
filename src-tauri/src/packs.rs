@@ -1,5 +1,6 @@
 //! The pack manager: what can be installed, what is, and where it lives.
 
+use crate::catalog::{Pack, PACKS};
 use crate::detect::{self, Found};
 use crate::download::{self, Progress, CANCEL};
 use crate::paths::{self, folder_bytes};
@@ -13,33 +14,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::ipc::Channel;
 use tauri::State;
 
-pub struct Pack {
-    pub id: &'static str,
-    pub version: &'static str,
-    pub url: &'static str,
-    /// Python's comes from https://www.python.org/ftp/python/index-windows.json
-    pub sha256: &'static str,
-    pub bytes: u64,
-    pub exe: &'static str,
-}
-
-const PYTHON: Pack = Pack {
-    id: "python",
-    version: "3.14.11",
-    url: "https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.zip",
-    sha256: "3cc72b5a42e613a1927f9fcf8c595760164fb488ec86db37bda4d6c6f0e75d6e",
-    bytes: 33_331_552,
-    exe: "python.exe",
-};
-
-/// Packs Quadra can download. The other languages join in the next milestone.
-const PACKS: [&Pack; 1] = [&PYTHON];
-
 fn pack(id: &str) -> Result<&'static Pack, String> {
-    PACKS
-        .into_iter()
-        .find(|pack| pack.id == id)
-        .ok_or_else(|| "That pack is not available yet.".into())
+    PACKS.iter().find(|pack| pack.id == id).ok_or_else(|| "That pack is not available yet.".into())
 }
 
 // Settings, kept in data/packs.json
@@ -104,20 +80,21 @@ fn default_dir() -> PathBuf {
     paths::app_dir().join("packs")
 }
 
-/// The Python that Run uses.
-pub struct Interpreter {
+/// The program a pack provides, from this PC or from Quadra's own folder.
+pub struct Tool {
     pub exe: PathBuf,
     /// Our own pack, which is kept apart from the rest of the PC
     pub own: bool,
 }
 
-pub fn python() -> Option<Interpreter> {
+pub fn tool(id: &str) -> Option<Tool> {
     let config = Config::load();
-    if let Some(found) = config.external(PYTHON.id) {
-        return Some(Interpreter { exe: found.path.clone().into(), own: false });
+    if let Some(found) = config.external(id) {
+        return Some(Tool { exe: found.path.clone().into(), own: false });
     }
-    let exe = config.dir().join(PYTHON.id).join(PYTHON.exe);
-    exe.is_file().then_some(Interpreter { exe, own: true })
+    let pack = pack(id).ok()?;
+    let exe = config.dir().join(pack.id).join(pack.exe);
+    exe.is_file().then_some(Tool { exe, own: true })
 }
 
 // Only one install, removal or move at a time
@@ -188,14 +165,14 @@ pub fn pack_overview() -> Overview {
     let config = Config::load();
     let dir = config.dir();
     let packs: Vec<PackStatus> = PACKS
-        .into_iter()
+        .iter()
         .map(|pack| {
             let folder = dir.join(pack.id);
             let installed = folder.join(pack.exe).is_file();
             PackStatus {
                 id: pack.id,
                 version: pack.version,
-                download_bytes: pack.bytes,
+                download_bytes: pack.download_bytes(),
                 disk_bytes: if installed { folder_bytes(&folder) } else { 0 },
                 installed,
                 external: config.external(pack.id).cloned(),
@@ -347,7 +324,7 @@ fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
 
 /// Copy everything first and switch over, so a failure leaves the old folder working.
 fn move_packs(from: &Path, to: &Path, switch: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
-    let installed: Vec<&Pack> = PACKS.into_iter().filter(|pack| from.join(pack.id).is_dir()).collect();
+    let installed: Vec<&Pack> = PACKS.iter().filter(|pack| from.join(pack.id).is_dir()).collect();
     let copy = || -> io::Result<()> {
         fs::create_dir_all(to)?;
         for pack in &installed {

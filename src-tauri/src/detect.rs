@@ -154,8 +154,9 @@ fn version_in(output: &str, id: &str) -> Option<String> {
         .map(|word| word.trim_start_matches('v'))
         .find(|word| word.starts_with(|c: char| c.is_ascii_digit()) && word.contains('.'))?
         .trim_end_matches(|c: char| !c.is_ascii_digit());
-    // Python 2 cannot run today's programs
-    if id == "python" && !version.starts_with("3.") {
+    // Python 2 cannot run today's programs, and running a lone .cs file needs .NET 10
+    let major: u32 = version.split('.').next()?.parse().ok()?;
+    if (id == "python" && major != 3) || (id == "dotnet" && major < 10) {
         return None;
     }
     Some(version.to_string())
@@ -176,5 +177,6 @@ mod tests {
         let sdks = "8.0.100 [C:\\dotnet\\sdk]\n10.0.404 [C:\\dotnet\\sdk]\n";
         assert_eq!(read(sdks, "dotnet").as_deref(), Some("10.0.404"));
         assert_eq!(read("", "dotnet"), None);
+        assert_eq!(read("8.0.100 [C:\\dotnet\\sdk]\n", "dotnet"), None);
     }
 }

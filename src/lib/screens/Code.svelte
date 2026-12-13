@@ -7,9 +7,10 @@
   import OutputPanel from '../code/OutputPanel.svelte'
   import ToolFrame from '../frame/ToolFrame.svelte'
   import { app, setLanguage } from '../nav.svelte'
-  import { megabytes, packStatus } from '../packs.svelte'
+  import { megabytes, packInfo, packStatus } from '../packs.svelte'
   import { allFiles, closeTab, flushAll, initProject, openFile, project } from '../project.svelte'
   import { canRun, run, start, stop } from '../run.svelte'
+  import { newFromTemplate, templatesFor } from '../code/templates'
   import { languageFor, languages, type Language } from '../theme/themes'
   import { dialog } from '../ui/prompts.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
@@ -18,14 +19,14 @@
   const language = $derived(app.language)
   const runnable = $derived(canRun(project.active))
 
-  const packLabel = $derived.by(() => {
-    if (language.name !== 'Python') return language.pack
-    const python = packStatus('python')
-    if (!python) return 'Python pack'
-    const { installed, version, disk_bytes, external } = python
-    if (external) return `Python ${external.version} on this PC`
-    return installed ? `Python ${version} pack, ${megabytes(disk_bytes)} MB` : `Python ${version} pack, not installed`
-  })
+  function describe(id: string) {
+    const pack = packStatus(id)
+    const { name } = packInfo[id]
+    if (!pack) return `${name} pack`
+    if (pack.external) return `${name.split(' ')[0]} ${pack.external.version} on this PC`
+    return pack.installed ? `${name} pack, ${megabytes(pack.disk_bytes)} MB` : `${name} pack, not installed`
+  }
+  const packLabel = $derived(language.packs.map(describe).join('  ·  ') || 'No pack needed')
 
   onMount(() => {
     if (isTauri()) initProject()
@@ -44,7 +45,7 @@
     else project.active = null
   }
 
-  const newFile = (name = '') => newEntry(project.active ? parentOf(project.active) : '', false, name)
+  const newFile = () => newEntry(project.active ? parentOf(project.active) : '', false)
 
   function step(by: number) {
     const count = project.tabs.length
@@ -92,9 +93,9 @@
       class="btn primary"
       disabled={!runnable || run.running}
       onclick={() => start()}
-      title={runnable ? 'Run (F5)' : 'Only Python files can run so far'}
+      title={runnable ? 'Run (F5)' : 'Open a code file to run it'}
     >
-      <Icon name="play" size={12} />{run.running ? 'Running' : 'Run'}
+      <Icon name="play" size={12} />{run.compiling ? 'Building' : run.running ? 'Running' : 'Run'}
     </button>
   {/snippet}
 
@@ -144,10 +145,17 @@
       {#if project.active}
         <CodeEditor />
       {:else}
-        <EmptyState icon="code" title="No {language.name} file open" text="Pick a file on the left, or start a new one.">
-          <button class="btn primary" disabled={!hasProject()} onclick={() => newFile(language.file)}>
-            New {language.name} file
-          </button>
+        <EmptyState icon="code" title="No {language.name} file open" text="Pick a file on the left, or start from a template.">
+          {#each templatesFor(language) as template, index}
+            <button
+              class="btn"
+              class:primary={index === 0}
+              disabled={!hasProject()}
+              onclick={() => newFromTemplate(language, template)}
+            >
+              {template}
+            </button>
+          {/each}
         </EmptyState>
       {/if}
     </div>

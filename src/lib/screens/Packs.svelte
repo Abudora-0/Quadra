@@ -10,10 +10,12 @@
     megabytes,
     packs,
     packStatus,
+    readableSize,
     refreshPacks,
     removePack,
     setPackOptions,
     setPacksDir,
+    sizeParts,
     stopUsing,
     useExisting,
   } from '../packs.svelte'
@@ -36,7 +38,8 @@
         { id: 'gcc', name: 'GCC 13 (MinGW)', note: 'C and C++', dot: '#6EB1FF' },
         { id: 'dotnet', name: '.NET 10 SDK', note: 'C#', dot: '#A478E0' },
         { id: 'jdk', name: 'JDK 21', note: 'Java', dot: '#FF7A6B' },
-        { id: 'node', name: 'Node 26', note: 'JavaScript, EJS, TypeScript', dot: '#F0D34A' },
+        { id: 'node', name: 'Node 26', note: 'JavaScript and EJS', dot: '#F0D34A' },
+        { id: 'typescript', name: 'TypeScript 7', note: 'runs on Node', dot: '#4F8FDB' },
         { id: 'php', name: 'PHP 8.3', note: 'php.net', dot: '#8A91D6' },
       ],
     },
@@ -240,14 +243,14 @@
       <aside aria-label="Storage and options">
         <section>
           <div class="label">Storage used</div>
-          <div class="total">{megabytes(total)}<small> MB</small></div>
+          <div class="total">{sizeParts(total)[0]}<small> {sizeParts(total)[1]}</small></div>
           <div class="bar">
             <span class="app" style:width="{(overview.app_bytes / scale) * 100}%"></span>
             <span class="packs" style:width="{(overview.packs_bytes / scale) * 100}%"></span>
           </div>
           <div class="legend">
-            <span><i class="app"></i>App {megabytes(overview.app_bytes)} MB</span>
-            <span><i class="packs"></i>Packs {megabytes(overview.packs_bytes)} MB</span>
+            <span><i class="app"></i>App {readableSize(overview.app_bytes)}</span>
+            <span><i class="packs"></i>Packs {readableSize(overview.packs_bytes)}</span>
           </div>
         </section>
 

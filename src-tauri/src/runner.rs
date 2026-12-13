@@ -1,11 +1,13 @@
-//! Runs the user's program and streams its output to the interface.
+//! Compiles and runs the user's program and streams its output to the interface.
 //!
 //! Each run gets a Windows job object. Stop ends the whole process tree, and
 //! because the job dies with its last handle, nothing survives if Quadra crashes.
 
+use crate::languages::{self, Step};
 use crate::packs;
-use crate::paths::inside;
+use crate::paths::{self, inside};
 use serde::Serialize;
+use std::fs;
 use std::io::{Read, Write};
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
@@ -96,6 +98,8 @@ impl Runner {
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum RunEvent {
     Output { stream: Stream, text: String },
+    /// Compiling is over and the program itself has started
+    Started,
     Exit { code: Option<i32>, ms: u64, stopped: bool },
 }
 
@@ -107,7 +111,7 @@ pub enum Stream {
 }
 
 #[tauri::command(async)]
-pub fn run_python(
+pub fn run_file(
     runner: State<'_, Runner>,
     root: String,
     path: String,
@@ -115,66 +119,28 @@ pub fn run_python(
     events: Channel<RunEvent>,
 ) -> Result<(), String> {
     let script = inside(&root, &path)?;
-    let folder = script.parent().ok_or("The file has no folder.")?;
-    let name = script.file_name().ok_or("That is not a file.")?;
 
     let mut slot = runner.0.lock().unwrap();
     if slot.is_some() {
         return Err("A program is already running. Stop it first.".into());
     }
-
     if packs::changing() {
         return Err("A pack is being moved or removed. Try again in a moment.".into());
     }
-    let python = packs::python().ok_or("Python is not installed.")?;
+    let build = paths::app_dir().join("data").join("build");
+    let _ = fs::remove_dir_all(&build);
+    fs::create_dir_all(&build).map_err(|error| format!("Could not prepare the build folder: {error}"))?;
+    let steps = languages::plan(&script, &build)?;
 
-    let mut command = Command::new(&python.exe);
-    // Unbuffered so output appears live, UTF-8 so any language prints
-    command.args(["-u", "-X", "utf8"]);
-    if python.own {
-        // Settings for another Python on this PC must not leak into this one
-        command
-            .arg("-s")
-            .env_remove("PYTHONHOME")
-            .env_remove("PYTHONPATH")
-            .env_remove("PYTHONSTARTUP");
-    }
-    command
-        .arg(name)
-        .current_dir(folder)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW);
-
-    let job = Arc::new(Job::new().ok_or("Windows could not prepare the program.")?);
-    let started = Instant::now();
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("Could not start Python: {error}"))?;
-    if !job.add(&child) {
-        let _ = child.kill();
-        return Err("Windows could not prepare the program.".into());
-    }
-
-    // A separate thread writes input, so a program that never reads cannot block us
-    let mut stdin = child.stdin.take().ok_or("No input pipe.")?;
+    // Typed while compiling is kept here until the program starts
     let (input_tx, input_rx) = mpsc::channel::<String>();
-    thread::spawn(move || {
-        for text in input_rx {
-            if stdin.write_all(text.as_bytes()).and_then(|()| stdin.flush()).is_err() {
-                break;
-            }
-        }
-    });
     if !input.is_empty() {
         let _ = input_tx.send(input);
     }
-
     let stopped = Arc::new(AtomicBool::new(false));
     *slot = Some(Running {
-        job: job.clone(),
-        pid: child.id(),
+        job: Arc::new(Job::new().ok_or(NOT_PREPARED)?),
+        pid: 0,
         input: Some(input_tx),
         stopped: stopped.clone(),
     });
@@ -182,6 +148,44 @@ pub fn run_python(
 
     let slot = runner.0.clone();
     thread::spawn(move || {
+        let (code, ms) = run_steps(steps, &slot, input_rx, &events);
+        *slot.lock().unwrap() = None;
+        let stopped = stopped.load(Ordering::SeqCst);
+        let _ = events.send(RunEvent::Exit { code, ms, stopped });
+    });
+    Ok(())
+}
+
+const NOT_PREPARED: &str = "Windows could not prepare the program.";
+
+type Slot = Mutex<Option<Running>>;
+
+/// Run each step in turn, stopping at the first that fails.
+/// Returns the last exit code and how long that step took.
+fn run_steps(steps: Vec<Step>, slot: &Slot, input: Receiver<String>, events: &Channel<RunEvent>) -> (Option<i32>, u64) {
+    let output = |stream, text| {
+        let _ = events.send(RunEvent::Output { stream, text });
+    };
+    let count = steps.len();
+    let mut input = Some(input);
+    let mut result = (None, 0);
+
+    for (index, mut step) in steps.into_iter().enumerate() {
+        let is_program = index + 1 == count;
+        let (mut child, job) = match start(&mut step.command, slot, if is_program { input.take() } else { None }) {
+            Ok(Some(started)) => started,
+            // Stopped between two steps
+            Ok(None) => break,
+            Err(error) => {
+                output(Stream::Err, format!("{error}\n"));
+                return (None, 0);
+            }
+        };
+        let started = Instant::now();
+        if is_program {
+            let _ = events.send(RunEvent::Started);
+        }
+
         let (chunk_tx, chunk_rx) = mpsc::sync_channel(64);
         read_pipe(child.stdout.take(), Stream::Out, chunk_tx.clone());
         read_pipe(child.stderr.take(), Stream::Err, chunk_tx);
@@ -189,20 +193,69 @@ pub fn run_python(
         let waiter = thread::spawn(move || {
             let code = child.wait().ok().and_then(|status| status.code());
             let ms = started.elapsed().as_millis() as u64;
-            // Anything the program left running would hold the pipes open
+            // Anything left running would hold the pipes open
             job.kill();
             (code, ms)
         });
 
+        let mut held = Vec::new();
         forward(chunk_rx, |stream, text| {
-            let _ = events.send(RunEvent::Output { stream, text });
+            if step.quiet {
+                held.push((stream, text));
+            } else {
+                output(stream, text);
+            }
         });
-        let (code, ms) = waiter.join().unwrap_or((None, 0));
-        *slot.lock().unwrap() = None;
-        let stopped = stopped.load(Ordering::SeqCst);
-        let _ = events.send(RunEvent::Exit { code, ms, stopped });
-    });
-    Ok(())
+        result = waiter.join().unwrap_or((None, 0));
+        if result.0 != Some(0) {
+            held.into_iter().for_each(|(stream, text)| output(stream, text));
+            break;
+        }
+    }
+    result
+}
+
+/// Start a step inside its own job. None means Stop was pressed first.
+fn start(
+    command: &mut Command,
+    slot: &Slot,
+    input: Option<Receiver<String>>,
+) -> Result<Option<(Child, Arc<Job>)>, String> {
+    // Held while starting, so Stop always finds the job that is running
+    let mut slot = slot.lock().unwrap();
+    let Some(running) = slot.as_mut().filter(|running| !running.stopped.load(Ordering::SeqCst)) else {
+        return Ok(None);
+    };
+
+    command
+        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW);
+    let job = Arc::new(Job::new().ok_or(NOT_PREPARED)?);
+    let mut child = command.spawn().map_err(|error| {
+        let program = command.get_program().to_string_lossy();
+        format!("Could not start {program}: {error}")
+    })?;
+    if !job.add(&child) {
+        let _ = child.kill();
+        return Err(NOT_PREPARED.into());
+    }
+
+    // A separate thread writes input, so a program that never reads cannot block us
+    if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
+        thread::spawn(move || {
+            for text in input {
+                if stdin.write_all(text.as_bytes()).and_then(|()| stdin.flush()).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
+    running.job = job.clone();
+    running.pid = child.id();
+    Ok(Some((child, job)))
 }
 
 fn read_pipe(pipe: Option<impl Read + Send + 'static>, stream: Stream, chunks: SyncSender<(Stream, Vec<u8>)>) {

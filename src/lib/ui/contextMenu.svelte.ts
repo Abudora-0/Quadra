@@ -9,5 +9,11 @@ export const menu = $state({ open: null as { x: number; y: number; items: MenuIt
 export function showMenu(event: MouseEvent, items: MenuItem[]) {
   event.preventDefault()
   event.stopPropagation()
-  menu.open = { x: event.clientX, y: event.clientY, items }
+  let { clientX: x, clientY: y } = event
+  // A button pressed with the keyboard has no pointer position
+  if (!x && !y && event.currentTarget instanceof HTMLElement) {
+    const box = event.currentTarget.getBoundingClientRect()
+    ;[x, y] = [box.left, box.bottom + 6]
+  }
+  menu.open = { x, y, items }
 }

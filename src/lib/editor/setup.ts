@@ -36,6 +36,7 @@ import {
   lineNumbers,
 } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
+import { snippets } from './snippets'
 
 const words = EditorState.languageData.of(() => [{ autocomplete: completeAnyWord }])
 
@@ -45,15 +46,16 @@ function language(path: string): Extension[] {
       return [python()]
     case 'c':
     case 'h':
+      return [cpp(), snippets('c'), words]
     case 'cpp':
     case 'cc':
     case 'cxx':
     case 'hpp':
-      return [cpp(), words]
+      return [cpp(), snippets('cpp'), words]
     case 'cs':
-      return [StreamLanguage.define(csharp), words]
+      return [StreamLanguage.define(csharp), snippets('cs'), words]
     case 'java':
-      return [java(), words]
+      return [java(), snippets('java'), words]
     case 'js':
     case 'mjs':
     case 'cjs':
@@ -61,7 +63,7 @@ function language(path: string): Extension[] {
     case 'ts':
       return [javascript({ typescript: true })]
     case 'php':
-      return [php(), words]
+      return [php(), snippets('php'), words]
     case 'html':
     case 'htm':
       return [html()]
@@ -123,6 +125,7 @@ const theme = EditorView.theme(
       color: 'var(--text)',
     },
     '.cm-completionIcon': { display: 'none' },
+    '.cm-completionDetail': { marginLeft: '12px', fontStyle: 'normal', color: 'var(--muted)' },
     '.cm-completionMatchedText': { textDecoration: 'none', color: 'var(--accent)' },
 
     // The find bar, without any browser default controls

@@ -47,6 +47,7 @@ export interface InstallProgress {
 
 export type RunEvent =
   | { type: 'output'; stream: 'out' | 'err'; text: string }
+  | { type: 'started' }
   | { type: 'exit'; code: number | null; ms: number; stopped: boolean }
 
 function channel<T>(onMessage: (message: T) => void) {
@@ -83,8 +84,8 @@ export const api = {
     invoke<void>('set_pack_options', { useExisting, portable }),
   setPacksDir: (path: string | null) => invoke<void>('set_packs_dir', { path }),
 
-  runPython: (root: string, path: string, input: string, onEvent: (event: RunEvent) => void) =>
-    invoke<void>('run_python', { root, path, input, events: channel(onEvent) }),
+  runFile: (root: string, path: string, input: string, onEvent: (event: RunEvent) => void) =>
+    invoke<void>('run_file', { root, path, input, events: channel(onEvent) }),
   sendInput: (text: string) => invoke<void>('send_input', { text }),
   endInput: () => invoke<void>('end_input'),
   stopRun: () => invoke<void>('stop_run'),

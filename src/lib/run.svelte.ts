@@ -1,9 +1,10 @@
 /** Running the open file and collecting what it prints. */
 import { api, type RunEvent } from './api'
-import { detectInstalls, installPack, packs, pythonHome, pythonReady, refreshPacks, useExisting } from './packs.svelte'
+import { detectInstalls, installPack, packReady, packs, packStatus, refreshPacks, useExisting } from './packs.svelte'
+import { findProblems, type Problem } from './problems'
 import { allFiles, flushAll, project, report } from './project.svelte'
 import { projectState } from './settings.svelte'
-import { findProblem, type Problem } from './traceback'
+import { languageFor, type Language } from './theme/themes'
 
 export type Kind = 'command' | 'out' | 'err' | 'in' | 'note' | 'ok' | 'fail'
 
@@ -19,15 +20,19 @@ const SEGMENT_CHARS = 4000
 
 export const run = $state({
   running: false,
-  /** Set when Run needs Python first, holds the file to run afterwards */
+  /** The compiler is still at work */
+  compiling: false,
+  /** Set when Run needs a pack first, holds the file to run afterwards */
   waitingFor: null as string | null,
-  problem: null as Problem | null,
+  problems: [] as Problem[],
 })
 
 // Kept outside deep $state: it is replaced as a whole and can be large
 let segments = $state.raw<Segment[]>([])
 let nextId = 0
-let errorTail = ''
+/** What the error lines are read from: the compiler's output, then the program's stderr */
+let errorText = ''
+let script = ''
 
 export const output = () => segments
 
@@ -59,71 +64,129 @@ function appendLine(kind: Kind, text: string) {
   append(kind, `${text}\n`)
 }
 
-export const canRun = (path: string | null): path is string => !!path && /\.py$/i.test(path)
+export const canRun = (path: string | null): path is string => !!path && !!languageFor(path)?.packs.length
 
-/** Show the offer to set Python up, the run continues afterwards. */
-function askForPython(path: string) {
+export const missingPacks = (path: string) => languageFor(path)?.packs.filter((id) => !packReady(id)) ?? []
+
+/** Show the offer to set the language up, the run continues afterwards. */
+function askForPacks(path: string) {
   run.waitingFor = path
   detectInstalls().catch(report)
+}
+
+/** "gcc main.c -o main && main", from the language's example command. */
+function commandFor(language: Language, name: string) {
+  const stem = name.replace(/\.[^.]*$/, '')
+  const quoted = (text: string) => (text.includes(' ') ? `"${text}"` : text)
+  // One pass, so "grades" inside the new name is not replaced again
+  return language.command.replace(/grades(\.\w+)?/gi, (match, extension = '') =>
+    quoted(match.toLowerCase() === language.file.toLowerCase() ? name : stem + extension),
+  )
 }
 
 export async function start(path = project.active) {
   if (run.running || !canRun(path)) return
   if (!packs.overview) await refreshPacks()
-  if (!pythonReady()) {
-    askForPython(path)
+  if (missingPacks(path).length) {
+    askForPacks(path)
     return
   }
   run.running = true
   run.waitingFor = null
-  run.problem = null
-  errorTail = ''
+  run.problems = []
+  run.compiling = !/\.(py|js|mjs|cjs|php)$/i.test(path)
+  errorText = ''
+  script = path
   try {
     if (!(await flushAll())) {
-      run.running = false
+      run.running = run.compiling = false
       return
     }
     let input = projectState(project.root).inputs[path] ?? ''
     if (input && !input.endsWith('\n')) input += '\n'
 
     clearOutput()
-    const name = path.split('/').pop()!
-    appendLine('command', `$ python ${name.includes(' ') ? `"${name}"` : name}`)
+    appendLine('command', `$ ${commandFor(languageFor(path)!, path.split('/').pop()!)}`)
     if (input) appendLine('note', 'Using the text from the Input tab')
-    await api.runPython(project.root, path, input, onEvent)
+    await api.runFile(project.root, path, input, onEvent)
   } catch (error) {
-    run.running = false
+    run.running = run.compiling = false
     // The pack may have been removed outside Quadra
     await refreshPacks()
-    if (pythonReady()) report(error)
-    else askForPython(path)
+    if (missingPacks(path).length) askForPacks(path)
+    else report(error)
   }
+}
+
+/** Windows ends a crashed program with one of these, and prints nothing itself. */
+const crashes: Record<number, string> = {
+  [-1073741819]: 'The program touched memory it may not. Check pointers and array indexes.',
+  [-1073741571]: 'The program ran out of stack. Check for recursion that never ends.',
+  [-1073741676]: 'The program divided a whole number by zero.',
+  [-1073740940]: 'The program damaged its memory. Check writes past the end of an array.',
+  [-1073741515]: 'Windows is missing a DLL the program needs, often the Visual C++ runtime.',
+}
+
+/** Python's own folder, so its files are not blamed for errors. */
+function pythonLibrary() {
+  if (!/\.py$/i.test(script)) return ''
+  const external = packStatus('python')?.external
+  if (external) return external.path.replace(/[\\/][^\\/]+$/, '')
+  return `${packs.overview?.dir ?? ''}\\python`
 }
 
 function onEvent(event: RunEvent) {
   if (event.type === 'output') {
     append(event.stream, event.text)
-    if (event.stream === 'err') errorTail = (errorTail + event.text).slice(-8000)
+    // Compilers list the first mistake first, a crash is explained at the end
+    if (run.compiling) errorText = (errorText + event.text).slice(0, 20_000)
+    else if (event.stream === 'err') errorText = (errorText + event.text).slice(-8000)
     return
   }
-  run.running = false
+  if (event.type === 'started') {
+    run.compiling = false
+    errorText = ''
+    return
+  }
+
+  const failedToBuild = run.compiling
+  run.running = run.compiling = false
   const seconds = (event.ms / 1000).toFixed(2)
   if (event.stopped) {
     appendLine('note', `Stopped after ${seconds} s`)
     return
   }
-  appendLine(event.code === 0 ? 'ok' : 'fail', `Finished in ${seconds} s, exit code ${event.code}`)
-  if (event.code !== 0) {
-    run.problem = findProblem(errorTail, allFiles().map((file) => file.path), pythonHome())
+  if (event.code === 0) {
+    appendLine('ok', `Finished in ${seconds} s, exit code 0`)
+    return
   }
+  if (crashes[event.code ?? 0]) appendLine('fail', crashes[event.code!])
+  appendLine('fail', failedToBuild ? 'Build failed' : `Finished in ${seconds} s, exit code ${event.code}`)
+  run.problems = findProblems({
+    script,
+    text: errorText,
+    compiling: failedToBuild,
+    files: allFiles().map((file) => file.path),
+    library: pythonLibrary(),
+  })
 }
 
 export async function installAndRun() {
-  if ((await installPack('python')) && run.waitingFor) await start(run.waitingFor)
+  const path = run.waitingFor
+  if (!path) return
+  for (const id of missingPacks(path)) {
+    if (!(await installPack(id))) return
+  }
+  await start(path)
 }
 
 export async function useFoundAndRun() {
-  if ((await useExisting('python')) && run.waitingFor) await start(run.waitingFor)
+  const path = run.waitingFor
+  if (!path) return
+  for (const id of missingPacks(path).filter((id) => packs.found[id])) {
+    if (!(await useExisting(id))) return
+  }
+  await start(path)
 }
 
 export const stop = () => api.stopRun()

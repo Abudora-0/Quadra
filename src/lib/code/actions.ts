@@ -5,7 +5,7 @@ import { createEntry, deleteEntry, openProject, project, renameEntry, report } f
 import { ask } from '../ui/prompts.svelte'
 
 /** Null when the name is fine, otherwise what is wrong with it. */
-function problemWith(name: string) {
+export function problemWith(name: string) {
   if (!name) return 'Type a name.'
   if (/[<>:"\\|?*]/.test(name)) return 'A name cannot contain < > : " \\ | ? *'
   if (name.split('/').some((part) => !part || /^\.+$|[. ]$/.test(part))) return 'That name is not allowed.'

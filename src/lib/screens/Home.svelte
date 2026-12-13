@@ -1,11 +1,13 @@
 <script lang="ts">
   import TitleBar from '../frame/TitleBar.svelte'
   import { memory } from '../memory.svelte'
-  import { go, type Screen } from '../nav.svelte'
-  import { megabytes, packs } from '../packs.svelte'
+  import { newFromTemplate, templateNames, templatesFor, type Template } from '../code/templates'
+  import { go, setLanguage, type Screen } from '../nav.svelte'
+  import { packs, readableSize } from '../packs.svelte'
   import { initProject, openFile, openProject, project, report } from '../project.svelte'
   import { settings, type Recent } from '../settings.svelte'
-  import { languageFor } from '../theme/themes'
+  import { languageFor, languages } from '../theme/themes'
+  import { showMenu } from '../ui/contextMenu.svelte'
   import Icon from '../ui/Icon.svelte'
 
   const tiles: { screen: Screen; title: string; text: string; icon: string; color: string; round: boolean }[] = [
@@ -68,10 +70,29 @@
     const installed = list.filter((pack) => pack.installed)
     if (!installed.length) return list.some((pack) => pack.external) ? 'Using this PC\'s installs' : 'No packs yet'
     const size = installed.reduce((total, pack) => total + pack.disk_bytes, 0)
-    return `${installed.length} ${installed.length === 1 ? 'pack' : 'packs'}, ${megabytes(size)} MB`
+    return `${installed.length} ${installed.length === 1 ? 'pack' : 'packs'}, ${readableSize(size)}`
   })
 
-  const templates = ['Blank script', 'Class and main', 'SQL practice database', 'ER diagram', 'Static website']
+  // The rest need tools that are not built yet
+  const later = ['SQL practice database', 'ER diagram', 'Static website']
+
+  /** Ask which language, then make the file. */
+  function pickLanguage(event: MouseEvent, template: Template) {
+    showMenu(
+      event,
+      languages
+        .filter((language) => templatesFor(language).includes(template))
+        .map((language) => ({
+          label: language.name,
+          run: async () => {
+            go('code')
+            await initProject()
+            setLanguage(language.name)
+            newFromTemplate(language, template)
+          },
+        })),
+    )
+  }
 </script>
 
 <TitleBar>
@@ -120,8 +141,11 @@
       <div class="card">
         <div class="label">Start from a template</div>
         <div class="templates">
-          {#each templates as name}
-            <button disabled title="Templates are not available yet">{name}</button>
+          {#each templateNames as name}
+            <button onclick={(e) => pickLanguage(e, name)}>{name}</button>
+          {/each}
+          {#each later as name}
+            <button disabled title="Not available yet">{name}</button>
           {/each}
         </div>
       </div>
@@ -301,6 +325,9 @@
     flex-wrap: wrap;
     gap: 8px;
     margin-top: 12px;
+  }
+  .templates button:hover:enabled {
+    border-color: var(--accent);
   }
   .templates button {
     height: 34px;
