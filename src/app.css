@@ -1,0 +1,175 @@
+:root {
+  /* Lagoon defaults, replaced at runtime by applyPalette() */
+  --bg: #0a1f21;
+  --editor: #0c2528;
+  --panel: #0f2a2d;
+  --raised: #14363a;
+  --border: #1f4a4f;
+  --border-strong: #2b6a70;
+  --accent: #c8f25a;
+
+  /* Fixed in every theme */
+  --text: #ddebe6;
+  --soft: #b9d2cc;
+  --muted: #9dbbb5;
+  --syn-keyword: #ff9ab3;
+  --syn-type: #9fe3d6;
+  --syn-function: #7cc4ff;
+  --syn-string: #bfe59a;
+  --syn-number: #ffd28a;
+  --syn-comment: #6f9a94;
+
+  --ui: 'Familjen Grotesk', 'Segoe UI', sans-serif;
+  --mono: 'Spline Sans Mono', Consolas, monospace;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.4 var(--ui);
+  -webkit-font-smoothing: antialiased;
+  /* Native apps do not let you select their chrome */
+  user-select: none;
+  cursor: default;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+  user-select: text;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button:disabled,
+input:disabled {
+  opacity: 0.5;
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--border-strong);
+}
+
+/* Buttons and chips shared by every top bar */
+.btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition:
+    background-color 0.1s,
+    filter 0.1s;
+}
+.btn:hover:enabled {
+  background: var(--raised);
+}
+.btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+  padding: 0 16px;
+}
+.btn.primary:hover:enabled {
+  filter: brightness(1.08);
+}
+
+.chip {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--soft);
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  transition: background-color 0.1s;
+}
+.chip:hover {
+  background: var(--panel);
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--border-strong);
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 600;
+}
+.chip .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+/* Nine language chips need tighter spacing on narrow windows */
+@media (max-width: 1200px) {
+  .chip {
+    padding: 0 7px;
+    gap: 5px;
+  }
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
