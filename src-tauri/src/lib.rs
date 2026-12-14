@@ -6,6 +6,9 @@ mod files;
 mod languages;
 mod mariadb;
 mod memory;
+mod mongo;
+mod mongo_script;
+mod mssql;
 mod packs;
 mod paths;
 mod preview;
@@ -29,6 +32,8 @@ pub fn run() {
         .manage(preview::Preview::default())
         .manage(data::Data::default())
         .manage(mariadb::MariaDb::default())
+        .manage(mongo::MongoDb::default())
+        .manage(mssql::Mssql::default())
         .invoke_handler(tauri::generate_handler![
             memory::memory_mb,
             files::ensure_project,
@@ -66,6 +71,12 @@ pub fn run() {
             data::db_schema,
             data::db_practice,
             data::db_export,
+            mongo::mongo_run,
+            mongo::mongo_browse,
+            mongo::mongo_practice,
+            mongo::mongo_export,
+            mssql::mssql_connect,
+            mssql::mssql_disconnect,
         ])
         .setup(|app| {
             // The window is built here (not from the config) so WebView2 keeps its
@@ -83,6 +94,7 @@ pub fn run() {
             thread::spawn(move || loop {
                 thread::sleep(Duration::from_secs(20));
                 handle.state::<mariadb::MariaDb>().sleep_if_idle();
+                handle.state::<mongo::MongoDb>().sleep_if_idle();
             });
             Ok(())
         })
@@ -94,6 +106,7 @@ pub fn run() {
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 app.state::<mariadb::MariaDb>().stop();
+                app.state::<mongo::MongoDb>().stop();
             }
         });
 }

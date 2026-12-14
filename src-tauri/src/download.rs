@@ -91,6 +91,9 @@ fn unpack(part: &Part, archive: &Path, staging: &Path) -> Result<(), String> {
     let failed = |error: String| format!("Could not unpack the download: {error}");
     // join("") would add a trailing slash
     let target = if part.into.is_empty() { staging.to_path_buf() } else { staging.join(part.into) };
+    if !part.only.is_empty() {
+        return unpack_only(part.only, archive, &target).map_err(|error| failed(error.to_string()));
+    }
     // A wrapped archive is opened to one side, then its top folder is moved into place
     let opened = if part.strip {
         let aside = PathBuf::from(format!("{}.open", staging.display()));
@@ -122,6 +125,24 @@ fn unpack(part: &Part, archive: &Path, staging: &Path) -> Result<(), String> {
         let _ = fs::remove_dir(&target);
         fs::rename(top.path(), &target).map_err(|error| failed(error.to_string()))?;
         let _ = fs::remove_dir_all(&opened);
+    }
+    Ok(())
+}
+
+/// Takes the named files out of a zip, looking below its top folder.
+fn unpack_only(names: &[&str], archive: &Path, target: &Path) -> io::Result<()> {
+    let mut zip = zip::ZipArchive::new(File::open(archive)?)?;
+    let below_top = |name: &str| name.split_once('/').map(|(_, rest)| rest.to_string()).unwrap_or_default();
+    for name in names {
+        let mut entries = zip.file_names().filter_map(Result::ok);
+        let entry = entries.find(|entry| below_top(entry) == *name).map(|entry| entry.into_owned());
+        drop(entries);
+        let entry = entry.ok_or_else(|| io::Error::other(format!("{name} is missing")))?;
+        let path = target.join(name);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        io::copy(&mut zip.by_name(&entry)?, &mut File::create(path)?)?;
     }
     Ok(())
 }
@@ -256,6 +277,25 @@ mod tests {
         );
         assert!(checksum_of(&file, 128).unwrap().starts_with("ddaf35a193617aba"));
         fs::remove_file(file).unwrap();
+    }
+
+    #[test]
+    fn only_the_named_files_are_unpacked() {
+        let dir = std::env::temp_dir().join(format!("quadra-only-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let archive = dir.join("a.zip");
+        let mut zip = zip::ZipWriter::new(File::create(&archive).unwrap());
+        for name in ["top/bin/server.exe", "top/bin/server.pdb", "top/README"] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(b"x").unwrap();
+        }
+        zip.finish().unwrap();
+
+        unpack_only(&["bin/server.exe"], &archive, &dir.join("out")).unwrap();
+        assert!(dir.join("out/bin/server.exe").is_file());
+        assert!(!dir.join("out/bin/server.pdb").exists() && !dir.join("out/README").exists());
+        assert!(unpack_only(&["bin/other.exe"], &archive, &dir.join("out")).is_err());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

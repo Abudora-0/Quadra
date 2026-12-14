@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { chooseEngine, loadPractice } from '../data.svelte'
+  import { chooseEngine, engineId, loadPractice } from '../data.svelte'
   import { isDiagram } from '../diagrams/catalog'
   import { showType } from '../diagrams.svelte'
   import { practices } from '../data/practice'
@@ -26,7 +26,7 @@
     {
       screen: 'data',
       title: 'Data',
-      text: 'SQLite and MySQL, with practice databases',
+      text: 'SQLite, MySQL, MongoDB and SQL Server',
       icon: 'database',
       color: '#7CC4FF',
       round: true,
@@ -59,7 +59,11 @@
   }
 
   async function reopen(item: Recent) {
-    go(isDiagram(item.path) ? 'diagrams' : /\.sql$/i.test(item.path) ? 'data' : 'code')
+    const query = /\.(sql|mongodb)$/i.test(item.path)
+    // A query file opens with an engine that reads it
+    if (/\.mongodb$/i.test(item.path)) chooseEngine('mongodb')
+    else if (query && engineId() === 'mongodb') chooseEngine('sqlite')
+    go(isDiagram(item.path) ? 'diagrams' : query ? 'data' : 'code')
     try {
       await initProject()
       if (project.root !== item.root) await openProject(item.root)

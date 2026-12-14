@@ -7,6 +7,8 @@ use std::ffi::CString;
 pub enum Dialect {
     Sqlite,
     MariaDb,
+    /// Sends whole batches, which a line saying GO ends
+    SqlServer,
 }
 
 pub struct Statement<'a> {
@@ -17,6 +19,7 @@ pub struct Statement<'a> {
 
 pub fn split(script: &str, dialect: Dialect) -> Vec<Statement<'_>> {
     let maria = dialect == Dialect::MariaDb;
+    let server = dialect == Dialect::SqlServer;
     let bytes = script.as_bytes();
     let mut found = Vec::new();
     // Ends a statement. MariaDB scripts can change it for procedures.
@@ -47,6 +50,14 @@ pub fn split(script: &str, dialect: Dialect) -> Vec<Statement<'_>> {
             }
         }
 
+        if server && go_line(&script[..i], &script[i..]) {
+            if let Some(from) = start.take() {
+                push(from, i);
+            }
+            i += line_end();
+            continue;
+        }
+
         // MariaDB only takes "--" as a comment when a space follows it
         let dashes = rest.starts_with(b"--") && (!maria || rest.get(2).map_or(true, |b| b.is_ascii_whitespace()));
         if dashes || (maria && rest[0] == b'#') {
@@ -62,7 +73,7 @@ pub fn split(script: &str, dialect: Dialect) -> Vec<Statement<'_>> {
             continue;
         }
 
-        if rest.starts_with(delimiter.as_bytes()) {
+        if !server && rest.starts_with(delimiter.as_bytes()) {
             let after = i + delimiter.len();
             // A trigger has semicolons inside it, which SQLite itself can tell apart
             if maria || start.map_or(true, |from| complete(&script[from..after])) {
@@ -79,7 +90,9 @@ pub fn split(script: &str, dialect: Dialect) -> Vec<Statement<'_>> {
             start.get_or_insert(i);
         }
         let close = match byte {
-            b'\'' | b'"' | b'`' => byte,
+            b'\'' | b'"' => byte,
+            // A backtick means nothing to SQL Server
+            b'`' if !server => byte,
             b'[' if !maria => b']',
             _ => {
                 i += 1;
@@ -98,6 +111,16 @@ pub fn split(script: &str, dialect: Dialect) -> Vec<Statement<'_>> {
         push(from, script.len());
     }
     found
+}
+
+/// GO on a line of its own, which SQL Server's own tools treat as the end of a batch.
+fn go_line(before: &str, from: &str) -> bool {
+    let starts_line = before.rsplit('\n').next().is_some_and(|line| line.trim().is_empty());
+    let line = from.lines().next().unwrap_or_default();
+    let after = line.get(2..).unwrap_or_default().trim();
+    starts_line
+        && line.get(..2).is_some_and(|word| word.eq_ignore_ascii_case("go"))
+        && (after.is_empty() || after == ";" || after.starts_with("--"))
 }
 
 /// True when SQLite sees a whole statement rather than part of one.
@@ -132,6 +155,19 @@ mod tests {
             [(1, "SELECT 'a\\'; b'"), (2, "SELECT 2")]
         );
         assert_eq!(parts("-- only a note\n", Dialect::MariaDb), []);
+    }
+
+    #[test]
+    fn sql_server_scripts_split_only_at_go() {
+        let script = "CREATE TABLE t (n int);\nINSERT t VALUES (1);\ngo\n\nSELECT 'a\nGO\n' AS [x\nGO\n];\n  GO -- done\nGOTO here;";
+        assert_eq!(
+            parts(script, Dialect::SqlServer),
+            [
+                (1, "CREATE TABLE t (n int);\nINSERT t VALUES (1);"),
+                (5, "SELECT 'a\nGO\n' AS [x\nGO\n];"),
+                (11, "GOTO here;")
+            ]
+        );
     }
 
     #[test]

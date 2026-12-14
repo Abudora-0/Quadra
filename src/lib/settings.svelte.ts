@@ -1,6 +1,6 @@
 /** What Quadra remembers between launches, saved as data/settings.json. */
 import { isTauri } from '@tauri-apps/api/core'
-import { api } from './api'
+import { api, type EngineId } from './api'
 
 export interface ProjectState {
   tabs: string[]
@@ -25,9 +25,12 @@ interface Settings {
   root: string
   projects: Record<string, ProjectState>
   recent: Recent[]
-  /** The Data screen's last engine and MySQL database */
-  engine?: string
+  /** The Data screen's last engine and server databases */
+  engine?: EngineId
   mysqlDatabase?: string
+  mongoDatabase?: string
+  /** How to reach the user's SQL Server. The password is never saved. */
+  mssql?: { server: string; windows: boolean; user: string; trust: boolean; database?: string }
   /** Printed at the top of an exported sheet */
   student?: { course: string; name: string; regNo: string }
   /** How the last sheet was exported */

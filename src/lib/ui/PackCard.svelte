@@ -6,6 +6,7 @@
 
   const info = $derived(packInfo[id])
   const found = $derived(packs.found[id])
+  const warning = $derived(packStatus(id)?.warning)
   const size = $derived(megabytes(packStatus(id)?.download_bytes ?? 0))
   // Another pack's progress is not this one's
   const progress = $derived(packs.installing === id ? packs.progress : null)
@@ -23,8 +24,8 @@
         <button class="btn" onclick={cancelInstall}>Cancel</button>
       {/if}
     </div>
-  <!-- MariaDB is never looked for on this PC, so there is nothing to wait for -->
-  {:else if packs.detecting && id !== 'mariadb'}
+  <!-- Database servers are never looked for on this PC, so there is nothing to wait for -->
+  {:else if packs.detecting && id !== 'mariadb' && id !== 'mongodb'}
     <p>Checking this PC for {info.name}</p>
   {:else}
     {#if found}
@@ -32,8 +33,9 @@
       <p title={found.path}>Use it with no download, or get Quadra's own copy, {size} MB.</p>
     {:else}
       <strong>{title}</strong>
-      <p>A {size} MB download from {info.source}. It goes into Quadra's pack folder.</p>
+      <p>Downloads {size} MB from {info.source}. It goes into Quadra's pack folder.</p>
     {/if}
+    {#if warning}<p class="error">{warning}</p>{/if}
     {#if packs.errors[id]}<p class="error" role="alert">{packs.errors[id]}</p>{/if}
     <div class="row">
       {#if found}

@@ -10,6 +10,8 @@ pub struct Part {
     pub into: &'static str,
     /// The archive wraps everything in one top folder, which is dropped
     pub strip: bool,
+    /// Unpack just these files, named below the top folder. Empty means all of it.
+    pub only: &'static [&'static str],
 }
 
 pub struct Pack {
@@ -26,7 +28,7 @@ impl Pack {
     }
 }
 
-pub const PACKS: [Pack; 8] = [
+pub const PACKS: [Pack; 9] = [
     Pack {
         id: "python",
         version: "3.14.11",
@@ -40,6 +42,7 @@ pub const PACKS: [Pack; 8] = [
                 bytes: 33_331_552,
                 into: "",
                 strip: false,
+                only: &[],
             },
         ],
     },
@@ -56,6 +59,7 @@ pub const PACKS: [Pack; 8] = [
                 bytes: 99_383_684,
                 into: "",
                 strip: true,
+                only: &[],
             },
         ],
     },
@@ -72,6 +76,7 @@ pub const PACKS: [Pack; 8] = [
                 bytes: 303_609_984,
                 into: "",
                 strip: false,
+                only: &[],
             },
         ],
     },
@@ -88,6 +93,7 @@ pub const PACKS: [Pack; 8] = [
                 bytes: 205_447_663,
                 into: "",
                 strip: true,
+                only: &[],
             },
         ],
     },
@@ -104,6 +110,7 @@ pub const PACKS: [Pack; 8] = [
                 bytes: 41_178_511,
                 into: "",
                 strip: true,
+                only: &[],
             },
         ],
     },
@@ -120,6 +127,7 @@ pub const PACKS: [Pack; 8] = [
                 bytes: 9_776_626,
                 into: "tsc",
                 strip: true,
+                only: &[],
             },
             Part {
                 urls: &[
@@ -129,6 +137,7 @@ pub const PACKS: [Pack; 8] = [
                 bytes: 480_435,
                 into: "node_modules/@types/node",
                 strip: true,
+                only: &[],
             },
             Part {
                 urls: &[
@@ -138,6 +147,7 @@ pub const PACKS: [Pack; 8] = [
                 bytes: 29_764,
                 into: "node_modules/undici-types",
                 strip: true,
+                only: &[],
             },
         ],
     },
@@ -155,6 +165,7 @@ pub const PACKS: [Pack; 8] = [
                 bytes: 34_185_054,
                 into: "",
                 strip: false,
+                only: &[],
             },
         ],
     },
@@ -169,6 +180,32 @@ pub const PACKS: [Pack; 8] = [
                 bytes: 99_027_722,
                 into: "",
                 strip: true,
+                only: &[],
+            },
+        ],
+    },
+    Pack {
+        id: "mongodb",
+        version: "8.0.40",
+        exe: "bin/mongod.exe",
+        parts: &[
+            // The server's zip also holds 2 GB of debug symbols, which are left packed
+            Part {
+                urls: &["https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.40.zip"],
+                checksum: "24f564e8287ffde78bf7504452ca077f81e3f9f80412fac52b278691da9b2720",
+                bytes: 810_141_519,
+                into: "",
+                strip: true,
+                only: &["bin/mongod.exe", "LICENSE-Community.txt", "THIRD-PARTY-NOTICES"],
+            },
+            // MongoDB's own shell, which runs what is typed in the query box
+            Part {
+                urls: &["https://downloads.mongodb.com/compass/mongosh-2.14.4-win32-x64.zip"],
+                checksum: "9b7123c2992a289632d0f15ad4d2c16dc71d2208a86e953d17afde5eb85fd7bf",
+                bytes: 63_613_199,
+                into: "shell",
+                strip: true,
+                only: &["bin/mongosh.exe", "LICENSE-mongosh", "THIRD_PARTY_NOTICES"],
             },
         ],
     },

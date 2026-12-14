@@ -27,6 +27,8 @@ export interface PackStatus {
   installed: boolean
   /** Set when an install from this PC is in use instead */
   external: Found | null
+  /** Why this pack would not work on this PC */
+  warning: string | null
 }
 
 export interface PackOverview {
@@ -50,7 +52,9 @@ export type RunEvent =
   | { type: 'started' }
   | { type: 'exit'; code: number | null; ms: number; stopped: boolean }
 
-export type Engine = 'sqlite' | 'mysql'
+/** The engines that take SQL */
+export type Engine = 'sqlite' | 'mysql' | 'mssql'
+export type EngineId = Engine | 'mongodb'
 export type ServerStatus = 'stopped' | 'starting' | 'running'
 
 export interface Table {
@@ -69,12 +73,42 @@ export interface QueryResult {
 
 export interface Report {
   messages: { line: number; statement: string; text: string; ok: boolean }[]
-  results: QueryResult[]
+  results: (QueryResult | Documents)[]
   ran: number
   failed: boolean
   ms: number
-  /** The MySQL database in use afterwards */
+  /** The server database in use afterwards */
   database: string | null
+}
+
+/** What one MongoDB statement gave back */
+export interface Documents {
+  docs: unknown[]
+  /** There were more than these */
+  more: boolean
+  /** Came from a search, rather than being one value */
+  found: boolean
+}
+
+export interface Collection {
+  name: string
+  /** Null for a view */
+  count: number | null
+}
+
+export interface MongoReport extends Report {
+  results: Documents[]
+  database: string
+  databases: string[]
+  collections: Collection[]
+}
+
+export interface SqlLogin {
+  server: string
+  windows: boolean
+  user: string
+  password: string
+  trust: boolean
 }
 
 function channel<T>(onMessage: (message: T) => void) {
@@ -125,14 +159,26 @@ export const api = {
   dbImport: (engine: Engine, root: string, database: string, path: string) =>
     invoke<Report>('db_import', { engine, root, database, path }),
   dbCancel: () => invoke<void>('db_cancel'),
-  dbStatus: () => invoke<ServerStatus>('db_status'),
-  dbDatabases: () => invoke<string[]>('db_databases'),
-  dbCreate: (name: string) => invoke<void>('db_create', { name }),
+  dbStatus: (engine: EngineId) => invoke<ServerStatus>('db_status', { engine }),
+  dbDatabases: (engine: Engine) => invoke<string[]>('db_databases', { engine }),
+  dbCreate: (engine: Engine, name: string) => invoke<void>('db_create', { engine, name }),
   dbSchema: (engine: Engine, root: string, database: string) =>
     invoke<Table[]>('db_schema', { engine, root, database }),
   /** Returns the database to open */
   dbPractice: (engine: Engine, root: string, name: string) => invoke<string>('db_practice', { engine, root, name }),
   dbExport: (result: number, path: string) => invoke<void>('db_export', { result, path }),
+
+  mongoRun: (database: string, script: string, firstLine: number) =>
+    invoke<MongoReport>('mongo_run', { database, script, firstLine }),
+  /** The databases and collections, without running anything */
+  mongoBrowse: (database: string) => invoke<MongoReport>('mongo_browse', { database }),
+  /** Returns the database to open */
+  mongoPractice: (name: string) => invoke<string>('mongo_practice', { name }),
+  mongoExport: (result: number, path: string) => invoke<void>('mongo_export', { result, path }),
+
+  /** Returns the server's version */
+  mssqlConnect: (login: SqlLogin) => invoke<string>('mssql_connect', { login }),
+  mssqlDisconnect: () => invoke<void>('mssql_disconnect'),
 
   /** Returns the port the project is served on */
   startPreview: (root: string) => invoke<number>('start_preview', { root }),

@@ -4,6 +4,7 @@ use crate::catalog::{Pack, PACKS};
 use crate::detect::{self, Found};
 use crate::download::{self, Progress, CANCEL};
 use crate::mariadb::MariaDb;
+use crate::mongo::{self, MongoDb};
 use crate::paths::{self, folder_bytes};
 use crate::runner::Runner;
 use serde::{Deserialize, Serialize};
@@ -148,6 +149,8 @@ pub struct PackStatus {
     installed: bool,
     /// Set when an install from this PC is in use instead
     external: Option<Found>,
+    /// Why this pack would not work on this PC
+    warning: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -177,6 +180,8 @@ pub fn pack_overview() -> Overview {
                 disk_bytes: if installed { folder_bytes(&folder) } else { 0 },
                 installed,
                 external: config.external(pack.id).cloned(),
+                warning: (pack.id == "mongodb" && mongo::missing_avx())
+                    .then_some("This PC's processor has no AVX, so MongoDB will not start on it."),
             }
         })
         .collect();
@@ -273,11 +278,18 @@ fn record(dir: &Path, pack: &Pack, disk_bytes: Option<u64>) -> Result<(), String
 }
 
 #[tauri::command(async)]
-pub fn remove_pack(runner: State<'_, Runner>, maria: State<'_, MariaDb>, id: String) -> Result<(), String> {
+pub fn remove_pack(
+    runner: State<'_, Runner>,
+    maria: State<'_, MariaDb>,
+    mongo: State<'_, MongoDb>,
+    id: String,
+) -> Result<(), String> {
     let pack = pack(&id)?;
     let _busy = Busy::changing_files(&runner)?;
-    if pack.id == "mariadb" {
-        maria.stop();
+    match pack.id {
+        "mariadb" => maria.stop(),
+        "mongodb" => mongo.stop(),
+        _ => {}
     }
     let dir = Config::load().dir();
     let folder = dir.join(pack.id);
@@ -364,11 +376,13 @@ fn move_packs(from: &Path, to: &Path, switch: impl FnOnce() -> Result<(), String
 pub fn set_packs_dir(
     runner: State<'_, Runner>,
     maria: State<'_, MariaDb>,
+    mongo: State<'_, MongoDb>,
     path: Option<String>,
 ) -> Result<(), String> {
     let _busy = Busy::changing_files(&runner)?;
-    // Its program files are about to move
+    // Their program files are about to move
     maria.stop();
+    mongo.stop();
     let mut config = Config::load();
     let from = config.dir();
     let to = match path.map(PathBuf::from) {

@@ -2,7 +2,9 @@
   import { isTauri } from '@tauri-apps/api/core'
   import { open } from '@tauri-apps/plugin-dialog'
   import { onMount } from 'svelte'
+  import { chooseEngine, data, login } from '../data.svelte'
   import ToolFrame from '../frame/ToolFrame.svelte'
+  import { go } from '../nav.svelte'
   import {
     cancelInstall,
     detectInstalls,
@@ -30,6 +32,8 @@
     status?: string
     /** Comes with Quadra, nothing to download */
     included?: boolean
+    /** Nothing to install, the button goes to where it is used */
+    connect?: () => void
   }
 
   const groups: { title: string; rows: Row[] }[] = [
@@ -49,9 +53,16 @@
       title: 'Databases',
       rows: [
         { id: 'mariadb', name: 'MariaDB 11.8', note: 'MySQL compatible', dot: '#5CC8E0' },
-        { id: 'mongodb', name: 'MongoDB', note: 'needs a CPU with AVX', dot: '#5EDC8A' },
+        { id: 'mongodb', name: 'MongoDB 8.0', note: 'needs a CPU with AVX', dot: '#5EDC8A' },
         { id: 'sqlite', name: 'SQLite', note: 'no pack needed', dot: '#8FB4E8', status: 'Built in', included: true },
-        { id: 'mssql', name: 'SQL Server', note: 'bring your own server', dot: '#FF6B6B', status: 'Connect only' },
+        {
+          id: 'mssql',
+          name: 'SQL Server',
+          note: 'bring your own server',
+          dot: '#FF6B6B',
+          status: 'Connect only',
+          connect: openSqlServer,
+        },
       ],
     },
     {
@@ -92,12 +103,14 @@
     const pack = packStatus(row.id)
     const found = packs.found[row.id]
 
-    // Listed, but Quadra cannot download or run it yet
+    if (row.connect) return { status: row.status ?? '', button: 'Connect', action: row.connect }
+
+    // Comes with Quadra, or the pack list has not arrived yet
     if (!pack) {
       return {
         status: found ? `Found ${found.version} on this PC` : (row.status ?? ''),
         tone: found ? 'found' : undefined,
-        button: row.included ? 'Included' : 'Coming soon',
+        button: row.included ? 'Included' : 'Install',
         hint: found?.path,
       }
     }
@@ -152,12 +165,22 @@
     }
   }
 
+  function openSqlServer() {
+    chooseEngine('mssql')
+    go('data')
+    login.open = !data.connected
+  }
+
   function confirmRemove(row: Row, bytes: number) {
     ask({
       title: `Remove ${row.name}`,
       text:
         `This frees ${megabytes(bytes)} MB. ` +
-        (row.id === 'mariadb' ? 'Your MySQL databases are kept.' : 'Your own files are not touched.'),
+        (row.id === 'mariadb'
+          ? 'Your MySQL databases are kept.'
+          : row.id === 'mongodb'
+            ? 'Your MongoDB databases are kept.'
+            : 'Your own files are not touched.'),
       confirm: 'Remove',
       danger: true,
       submit: () => removePack(row.id),

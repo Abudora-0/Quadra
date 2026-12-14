@@ -1,6 +1,8 @@
 //! The Data screen: running SQL, reading the schema and loading practice databases.
 
 use crate::mariadb::{self, MariaDb};
+use crate::mongo::MongoDb;
+use crate::mssql::{self, Mssql};
 use crate::paths::{self, inside};
 use crate::sql::{self, Dialect};
 use crate::sqlite;
@@ -29,6 +31,7 @@ const MAX_IMPORT_BYTES: u64 = 20 * 1024 * 1024;
 pub enum Engine {
     Sqlite,
     Mysql,
+    Mssql,
 }
 
 #[derive(Clone, Serialize)]
@@ -68,6 +71,8 @@ pub enum Outcome {
     Rows(Rows),
     /// Rows changed by a statement that returns none
     Changed(u64),
+    /// Something the server printed
+    Note(String),
 }
 
 pub struct Failure {
@@ -93,11 +98,17 @@ pub struct Table {
 }
 
 #[derive(Serialize)]
-struct Message {
-    line: usize,
-    statement: String,
-    text: String,
-    ok: bool,
+pub struct Message {
+    pub line: usize,
+    pub statement: String,
+    pub text: String,
+    pub ok: bool,
+}
+
+impl Message {
+    pub fn new(line: usize, statement: String, text: String, ok: bool) -> Message {
+        Message { line, statement, text, ok }
+    }
 }
 
 #[derive(Serialize)]
@@ -116,13 +127,14 @@ pub struct Report {
     ran: usize,
     failed: bool,
     ms: u64,
-    /// The MySQL database in use afterwards, as a script may switch it
+    /// The database in use afterwards on a server, as a script may switch it
     database: Option<String>,
 }
 
 enum Cancel {
     Sqlite(InterruptHandle),
     Mysql(u32),
+    Mssql,
 }
 
 #[derive(Default)]
@@ -196,15 +208,21 @@ fn run_script(
                             }
                             kept.push(rows);
                         }
+                        Outcome::Note(note) => text.push(note),
                         Outcome::Changed(count) => {
                             let counted = ["INSERT", "UPDATE", "DELETE", "REPLACE", "WITH"];
-                            text.push(if counted.contains(&sql::keyword(statement.text).as_str()) {
+                            // SQL Server only counts what it changed
+                            let server = dialect == Dialect::SqlServer;
+                            text.push(if server || counted.contains(&sql::keyword(statement.text).as_str()) {
                                 format!("{} changed", plural(count, "row"))
                             } else {
                                 "Done".into()
                             });
                         }
                     }
+                }
+                if text.is_empty() {
+                    text.push("Done".into());
                 }
                 // A procedure ends with an empty "done" after its results
                 if text.len() > 1 {
@@ -272,9 +290,37 @@ fn run_mysql(
     Ok((report, kept))
 }
 
+fn run_mssql(
+    data: &Data,
+    mssql: &Mssql,
+    database: &str,
+    script: &str,
+    first_line: usize,
+) -> Result<(Report, Vec<Rows>), String> {
+    let session = mssql.session()?;
+    let connection = session.as_ref().ok_or("Not connected to SQL Server.")?;
+    if !database.is_empty() {
+        // It may have been dropped since it was picked
+        let _ = mssql.execute(connection, &format!("USE {}", mssql::quoted(database)));
+    }
+    data.set_cancel(Some(Cancel::Mssql));
+    let (mut report, kept) = run_script(script, Dialect::SqlServer, first_line, &data.cancelled, |batch| {
+        mssql.execute(connection, batch)
+    });
+    data.set_cancel(None);
+    report.database = mssql::current_database(connection);
+    Ok((report, kept))
+}
+
+/// SQLite runs inside Quadra, the other two are servers.
+struct Servers<'a> {
+    maria: &'a MariaDb,
+    mssql: &'a Mssql,
+}
+
 fn run(
     data: &Data,
-    maria: &MariaDb,
+    servers: Servers,
     engine: Engine,
     root: &str,
     database: &str,
@@ -283,7 +329,8 @@ fn run(
 ) -> Result<Report, String> {
     let (report, kept) = match engine {
         Engine::Sqlite => run_sqlite(data, &sqlite::open(root, database)?, script, first_line),
-        Engine::Mysql => run_mysql(data, maria, database, script, first_line)?,
+        Engine::Mysql => run_mysql(data, servers.maria, database, script, first_line)?,
+        Engine::Mssql => run_mssql(data, servers.mssql, database, script, first_line)?,
     };
     *data.kept.lock().unwrap_or_else(PoisonError::into_inner) = kept;
     Ok(report)
@@ -293,19 +340,22 @@ fn run(
 pub fn db_run(
     data: State<'_, Data>,
     maria: State<'_, MariaDb>,
+    mssql: State<'_, Mssql>,
     engine: Engine,
     root: String,
     database: String,
     script: String,
     first_line: usize,
 ) -> Result<Report, String> {
-    run(&data, &maria, engine, &root, &database, &script, first_line)
+    let servers = Servers { maria: &maria, mssql: &mssql };
+    run(&data, servers, engine, &root, &database, &script, first_line)
 }
 
 #[tauri::command(async)]
 pub fn db_import(
     data: State<'_, Data>,
     maria: State<'_, MariaDb>,
+    mssql: State<'_, Mssql>,
     engine: Engine,
     root: String,
     database: String,
@@ -327,19 +377,27 @@ pub fn db_import(
             *data.kept.lock().unwrap_or_else(PoisonError::into_inner) = kept;
             Ok(report)
         }
-        Engine::Mysql => run(&data, &maria, engine, &root, &database, script, 1),
+        Engine::Mysql | Engine::Mssql => {
+            let servers = Servers { maria: &maria, mssql: &mssql };
+            run(&data, servers, engine, &root, &database, script, 1)
+        }
     }
 }
 
 #[tauri::command(async)]
-pub fn db_cancel(data: State<'_, Data>) {
+pub fn db_cancel(data: State<'_, Data>, mssql: State<'_, Mssql>, mongo: State<'_, MongoDb>) {
     data.cancelled.store(true, Ordering::SeqCst);
+    mongo.cancel();
     let mysql = match &*data.cancel.lock().unwrap_or_else(PoisonError::into_inner) {
         Some(Cancel::Sqlite(handle)) => {
             handle.interrupt();
             None
         }
         Some(Cancel::Mysql(id)) => Some(*id),
+        Some(Cancel::Mssql) => {
+            mssql.cancel();
+            None
+        }
         None => None,
     };
     if let (Some(id), Ok(mut connection)) = (mysql, mariadb::connect()) {
@@ -347,20 +405,49 @@ pub fn db_cancel(data: State<'_, Data>) {
     }
 }
 
+/// For the sidebar's status dot.
 #[tauri::command]
-pub fn db_status(maria: State<'_, MariaDb>) -> &'static str {
-    maria.status()
+pub fn db_status(
+    maria: State<'_, MariaDb>,
+    mssql: State<'_, Mssql>,
+    mongo: State<'_, MongoDb>,
+    engine: String,
+) -> &'static str {
+    match engine.as_str() {
+        "mysql" => maria.status(),
+        "mongodb" => mongo.status(),
+        "mssql" if mssql.connected() => "running",
+        _ => "stopped",
+    }
 }
 
 #[tauri::command(async)]
-pub fn db_databases(maria: State<'_, MariaDb>) -> Result<Vec<String>, String> {
+pub fn db_databases(
+    maria: State<'_, MariaDb>,
+    mssql: State<'_, Mssql>,
+    engine: Engine,
+) -> Result<Vec<String>, String> {
+    if let Engine::Mssql = engine {
+        return mssql::databases(mssql.session()?.as_ref().ok_or("Not connected to SQL Server.")?);
+    }
     let mut session = maria.session()?;
     let connection = session.as_mut().ok_or("MariaDB is not connected.")?;
     mariadb::databases(connection).map_err(|error| error.to_string())
 }
 
 #[tauri::command(async)]
-pub fn db_create(maria: State<'_, MariaDb>, name: String) -> Result<(), String> {
+pub fn db_create(
+    maria: State<'_, MariaDb>,
+    mssql: State<'_, Mssql>,
+    engine: Engine,
+    name: String,
+) -> Result<(), String> {
+    if let Engine::Mssql = engine {
+        let session = mssql.session()?;
+        let connection = session.as_ref().ok_or("Not connected to SQL Server.")?;
+        let create = format!("CREATE DATABASE {}", mssql::quoted(&name));
+        return mssql.execute(connection, &create).map(drop).map_err(|failure| failure.message);
+    }
     let mut session = maria.session()?;
     let connection = session.as_mut().ok_or("MariaDB is not connected.")?;
     connection
@@ -371,6 +458,7 @@ pub fn db_create(maria: State<'_, MariaDb>, name: String) -> Result<(), String> 
 #[tauri::command(async)]
 pub fn db_schema(
     maria: State<'_, MariaDb>,
+    mssql: State<'_, Mssql>,
     engine: Engine,
     root: String,
     database: String,
@@ -381,6 +469,13 @@ pub fn db_schema(
             let mut session = maria.session()?;
             let connection = session.as_mut().ok_or("MariaDB is not connected.")?;
             mariadb::schema(connection, &database).map_err(|error| error.to_string())
+        }
+        Engine::Mssql => {
+            let session = mssql.session()?;
+            let connection = session.as_ref().ok_or("Not connected to SQL Server.")?;
+            let switch = format!("USE {}", mssql::quoted(&database));
+            mssql.execute(connection, &switch).map_err(|failure| failure.message)?;
+            mssql::schema(connection)
         }
     }
 }
@@ -400,6 +495,7 @@ fn practice(name: &str) -> Result<&'static str, String> {
 pub fn db_practice(
     data: State<'_, Data>,
     maria: State<'_, MariaDb>,
+    mssql: State<'_, Mssql>,
     engine: Engine,
     root: String,
     name: String,
@@ -426,6 +522,14 @@ pub fn db_practice(
         Engine::Mysql => {
             let script = format!("DROP DATABASE IF EXISTS {name};\nCREATE DATABASE {name};\nUSE {name};\n{script}");
             let (report, _) = run_mysql(&data, &maria, "", &script, 1)?;
+            (name, report)
+        }
+        Engine::Mssql => {
+            let script = format!(
+                "USE master;\nIF DB_ID('{name}') IS NOT NULL DROP DATABASE {name};\nCREATE DATABASE {name};\n\
+                 GO\nUSE {name};\nGO\n{script}"
+            );
+            let (report, _) = run_mssql(&data, &mssql, "", &script, 1)?;
             (name, report)
         }
     };

@@ -73,6 +73,9 @@ function language(path: string): Extension[] {
       return [css()]
     case 'sql':
       return [sql()]
+    // MongoDB shell scripts are JavaScript
+    case 'mongodb':
+      return [javascript(), words]
     default:
       return [words]
   }

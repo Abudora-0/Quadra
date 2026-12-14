@@ -166,7 +166,9 @@ export async function diagramFromDatabase() {
   const links: Drawing['links'] = []
   for (const table of tables) {
     for (const column of table.columns) {
-      const parent = column.fk?.split('.')[0]
+      // "table.column", where the table may carry a schema: "sales.orders.id"
+      const dot = column.fk?.lastIndexOf('.') ?? -1
+      const parent = dot < 0 ? column.fk : column.fk?.slice(0, dot)
       if (!parent || !tables.some((other) => other.name === parent)) continue
       const twice = links.find((link) => link.from === parent && link.to === table.name)
       if (twice) twice.label = 'has many'
@@ -174,7 +176,8 @@ export async function diagramFromDatabase() {
     }
   }
 
-  const path = `${name.replace(/\.(db|sqlite3?)$/i, '')}.erd`
+  // A server allows names that a file cannot have
+  const path = `${name.replace(/\.(db|sqlite3?)$/i, '').replace(/[\\/:*?"<>|]/g, '_')}.erd`
   if (findNode(path)) {
     const replace = await ask({
       title: `Replace ${path}?`,

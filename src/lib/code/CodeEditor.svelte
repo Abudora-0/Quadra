@@ -40,7 +40,7 @@
     project.jumpTo = null
     const at = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines))
     // In SQL a selection is what F5 runs, so only the cursor goes there
-    const head = /\.sql$/i.test(project.active ?? '') ? at.from : at.to
+    const head = /\.(sql|mongodb)$/i.test(project.active ?? '') ? at.from : at.to
     view.dispatch({ selection: { anchor: at.from, head }, scrollIntoView: true })
     view.focus()
   })

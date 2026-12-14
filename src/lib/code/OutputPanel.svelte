@@ -160,7 +160,7 @@
         <p class="hint">
           {webPage
             ? 'Press F5 to see the page in Live preview.'
-            : /\.sql$/i.test(project.active ?? '')
+            : /\.(sql|mongodb)$/i.test(project.active ?? '')
               ? 'Press F5 to run this on the Data screen.'
             : 'Press F5 to run the open file. Its output appears here.'}
         </p>

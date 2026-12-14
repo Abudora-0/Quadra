@@ -1,6 +1,7 @@
 /** Packs: what is installed, what is on this PC, and changing either. */
 import { isTauri } from '@tauri-apps/api/core'
 import { api, type Found, type InstallProgress, type PackOverview } from './api'
+import { ask } from './ui/prompts.svelte'
 
 export const packs = $state({
   overview: null as PackOverview | null,
@@ -33,6 +34,7 @@ export const packInfo: Record<string, { name: string; source: string }> = {
   typescript: { name: 'TypeScript 7', source: 'npm' },
   php: { name: 'PHP 8.3', source: 'php.net' },
   mariadb: { name: 'MariaDB 11.8', source: 'archive.mariadb.org' },
+  mongodb: { name: 'MongoDB 8.0', source: 'mongodb.org' },
 }
 
 export function packReady(id: string) {
@@ -77,6 +79,11 @@ async function attempt(id: string, action: () => Promise<void>) {
 
 export async function installPack(id: string) {
   if (packs.installing) return false
+  const warning = packStatus(id)?.warning
+  const anyway =
+    !warning ||
+    (await ask({ title: `Install ${packInfo[id].name} anyway?`, text: warning, confirm: 'Install anyway', danger: true }))
+  if (!anyway || packs.installing) return false
   packs.installing = id
   packs.progress = null
   const done = await attempt(id, () => api.installPack(id, (progress) => (packs.progress = progress)))

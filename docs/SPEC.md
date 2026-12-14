@@ -75,14 +75,14 @@ Later: MERN and other stack templates. Not in the first release.
 | --- | --- | --- |
 | SQLite | Built into the app, no pack | Default for quick practice |
 | MySQL | Bundled MariaDB 11.8 LTS as the MySQL-compatible engine, about 190 MB pack | Starts on first use, sleeps after 10 idle minutes, local port 3307 |
-| MongoDB | Optional download, about 520 MB | Needs a CPU with AVX. Warn before install if the CPU lacks it |
+| MongoDB | Optional download, about 870 MB (server and shell) | Needs a CPU with AVX. Warn before install if the CPU lacks it. Local port 27018 |
 | SQL Server | Connect only, no engine installed | The user supplies host and login for a server they already have |
 
 - The Data screen has a connection and schema tree, a SQL editor, a results grid, Export CSV and a mini schema panel.
 - Practice databases (Library, Hospital, Online shop) load with one click.
 - Import a .sql file into the active database.
 - Generate ER diagram: reads the schema of the open database and builds an ER diagram in the Diagrams tool. Moving boxes in the diagram never changes the database.
-- MongoDB needs a document view (JSON tree plus query box). It is not designed yet, reuse the Data screen shell.
+- MongoDB has a document view: collections on the left, the query editor on top, expandable JSON results and Export JSON.
 
 ## Diagrams
 
@@ -185,6 +185,8 @@ Decisions (confirmed by the owner, 2026-12-13):
 - Title bar: window buttons are merged into the 52 px top bar. Windows 11 snap layouts flyout is not done yet.
 - Portable zip is the main download. WebView2 data stays in data/ beside the exe.
 - Name: keep Quadra, check again before any public release.
+- MongoDB (2026-12-14): 8.0 server plus MongoDB's own shell (mongosh), so queries are typed exactly as in its documentation. 6.0 would be smaller but is no longer supported.
+- SQL Server (2026-12-14): through the ODBC drivers Windows already has (odbc-api). Windows sign-in or a SQL login, and the password is never saved.
 - Installer (2026-12-14): a setup file that writes nothing to the registry, so it is not listed in Installed apps and brings its own uninstaller. Built by `npm run ship` next to the portable zip.
 
 Design mockups: docs/design/quadra-screens.html (nine screens, open in a browser). Where they differ from the tables above, follow the mockups for layout and this file for versions.
