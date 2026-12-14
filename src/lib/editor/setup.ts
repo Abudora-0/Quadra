@@ -17,11 +17,13 @@ import { python } from '@codemirror/lang-python'
 import { sql } from '@codemirror/lang-sql'
 import {
   bracketMatching,
+  ensureSyntaxTree,
   HighlightStyle,
   indentOnInput,
   indentUnit,
   StreamLanguage,
   syntaxHighlighting,
+  syntaxTree,
 } from '@codemirror/language'
 import { csharp } from '@codemirror/legacy-modes/mode/clike'
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
@@ -35,7 +37,7 @@ import {
   keymap,
   lineNumbers,
 } from '@codemirror/view'
-import { tags as t } from '@lezer/highlight'
+import { highlightTree, tagHighlighter, tags as t } from '@lezer/highlight'
 import { snippets } from './snippets'
 
 const words = EditorState.languageData.of(() => [{ autocomplete: completeAnyWord }])
@@ -76,18 +78,52 @@ function language(path: string): Extension[] {
   }
 }
 
-const highlight = HighlightStyle.define([
-  { tag: [t.keyword, t.operatorKeyword, t.modifier, t.tagName], color: 'var(--syn-keyword)' },
-  { tag: [t.typeName, t.className, t.namespace, t.attributeName], color: 'var(--syn-type)' },
-  { tag: t.standard(t.variableName), color: 'var(--syn-type)' },
-  {
-    tag: [t.function(t.variableName), t.function(t.propertyName), t.definition(t.function(t.variableName))],
-    color: 'var(--syn-function)',
-  },
-  { tag: [t.string, t.special(t.string), t.attributeValue], color: 'var(--syn-string)' },
-  { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--syn-number)' },
-  { tag: [t.comment, t.meta], color: 'var(--syn-comment)' },
-])
+/** Which parts of code get which --syn colour */
+const syntax = {
+  keyword: [t.keyword, t.operatorKeyword, t.modifier, t.tagName],
+  type: [t.typeName, t.className, t.namespace, t.attributeName, t.standard(t.variableName)],
+  function: [t.function(t.variableName), t.function(t.propertyName), t.definition(t.function(t.variableName))],
+  string: [t.string, t.special(t.string), t.attributeValue],
+  number: [t.number, t.bool, t.null, t.atom],
+  comment: [t.comment, t.meta],
+}
+
+export type Syntax = keyof typeof syntax
+
+const highlight = HighlightStyle.define(
+  Object.entries(syntax).map(([name, tag]) => ({ tag, color: `var(--syn-${name})` })),
+)
+const names = tagHighlighter(Object.entries(syntax).map(([name, tag]) => ({ tag, class: name })))
+
+export interface Span {
+  text: string
+  syntax?: Syntax
+}
+
+/** A file as lines of coloured pieces, coloured as the editor does it */
+export function colouredLines(path: string, text: string): Span[][] {
+  const state = EditorState.create({ doc: text, extensions: language(path) })
+  const tree = ensureSyntaxTree(state, state.doc.length, 1000) ?? syntaxTree(state)
+  const lines: Span[][] = [[]]
+  let done = 0
+  const add = (to: number, kind?: Syntax) => {
+    if (to <= done) return
+    state
+      .sliceDoc(done, to)
+      .split('\n')
+      .forEach((part, i) => {
+        if (i) lines.push([])
+        if (part) lines.at(-1)!.push({ text: part, syntax: kind })
+      })
+    done = to
+  }
+  highlightTree(tree, names, (from, to, classes) => {
+    add(from)
+    add(to, classes.split(' ')[0] as Syntax)
+  })
+  add(state.doc.length)
+  return lines
+}
 
 const theme = EditorView.theme(
   {
@@ -168,12 +204,15 @@ const theme = EditorView.theme(
   { dark: true },
 )
 
+/** Spaces per indent in this kind of file */
+export const tabSize = (path: string) => (/\.(js|mjs|cjs|ts|html|htm|css)$/i.test(path) ? 2 : 4)
+
 export function createState(
   path: string,
   text: string,
   onUpdate: (state: EditorState, changed: boolean) => void,
 ): EditorState {
-  const spaces = /\.(js|mjs|cjs|ts|html|htm|css)$/i.test(path) ? 2 : 4
+  const spaces = tabSize(path)
   return EditorState.create({
     doc: text,
     extensions: [

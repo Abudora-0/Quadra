@@ -33,8 +33,15 @@ let nextId = 0
 /** What the error lines are read from: the compiler's output, then the program's stderr */
 let errorText = ''
 let script = ''
+let scriptRoot = ''
 
 export const output = () => segments
+
+/** What the last run of this file printed, without Quadra's own status lines */
+export function outputOf(path: string) {
+  if (path !== script || project.root !== scriptRoot) return []
+  return segments.filter((segment) => ['command', 'out', 'err', 'in'].includes(segment.kind))
+}
 
 export function clearOutput() {
   segments = []
@@ -97,6 +104,7 @@ export async function start(path = project.active) {
   run.compiling = !/\.(py|js|mjs|cjs|php)$/i.test(path)
   errorText = ''
   script = path
+  scriptRoot = project.root
   try {
     if (!(await flushAll())) {
       run.running = run.compiling = false

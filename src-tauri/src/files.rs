@@ -152,7 +152,7 @@ pub fn save_export(request: tauri::ipc::Request) -> Result<(), String> {
         .extension()
         .is_some_and(|ext| ["png", "svg", "pdf"].iter().any(|kind| ext.eq_ignore_ascii_case(kind)));
     if !known {
-        return Err("Diagrams export to PNG, SVG or PDF.".into());
+        return Err("Quadra exports PNG, SVG or PDF files.".into());
     }
     paths::write_atomic(&path, bytes).map_err(message)
 }

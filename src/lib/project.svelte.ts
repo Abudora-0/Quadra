@@ -249,6 +249,7 @@ export async function renameEntry(from: string, to: string) {
   const renamed = (path: string) => (path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path)
   state.inputs = Object.fromEntries(Object.entries(state.inputs).map(([path, text]) => [renamed(path), text]))
   state.diagram &&= renamed(state.diagram)
+  state.titles = Object.fromEntries(Object.entries(state.titles ?? {}).map(([path, text]) => [renamed(path), text]))
   settings.recent = settings.recent.map((item) =>
     item.root === project.root ? { ...item, path: renamed(item.path) } : item,
   )

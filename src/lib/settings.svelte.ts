@@ -11,6 +11,8 @@ export interface ProjectState {
   database?: string
   /** The file the Diagrams screen has open */
   diagram?: string
+  /** Task title on the exported sheet, by file */
+  titles?: Record<string, string>
 }
 
 export interface Recent {
@@ -26,6 +28,10 @@ interface Settings {
   /** The Data screen's last engine and MySQL database */
   engine?: string
   mysqlDatabase?: string
+  /** Printed at the top of an exported sheet */
+  student?: { course: string; name: string; regNo: string }
+  /** How the last sheet was exported */
+  sheet?: { format: 'png' | 'pdf' | 'svg'; dark: boolean; output: boolean; numbers: boolean; header: boolean }
 }
 
 export const DEFAULT_ROOT = 'projects/My project'

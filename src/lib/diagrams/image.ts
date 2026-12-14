@@ -1,24 +1,18 @@
 /** Export: a fresh copy of the drawing painted for screen or paper, as SVG, PNG or PDF. */
 import regular from '@fontsource/familjen-grotesk/files/familjen-grotesk-latin-400-normal.woff2?inline'
 import bold from '@fontsource/familjen-grotesk/files/familjen-grotesk-latin-700-normal.woff2?inline'
+import { pdf } from '../export/pdf'
+import { fontFace, png, rasterise } from '../export/raster'
 import { paint } from './boxes'
 import { swatches, type ExportFormat } from './catalog'
 import { styleOf } from './cells'
-import { pdf } from './pdf'
 import { applyTheme } from './setup'
 import { dark, light } from './theme'
 
 const MARGIN = 24
-const SCALE = 2
 const LARGEST = 8000
 
-/** The fonts go inside the file, so it looks the same wherever it is opened */
-const fontFaces = [
-  [400, regular],
-  [700, bold],
-]
-  .map(([weight, url]) => `@font-face{font-family:'Familjen Grotesk';font-weight:${weight};src:url(${url})}`)
-  .join('')
+const fontFaces = fontFace('Familjen Grotesk', 400, regular) + fontFace('Familjen Grotesk', 700, bold)
 
 function toSvg(model: any, forPaper: boolean) {
   const theme = forPaper ? light : dark
@@ -61,25 +55,11 @@ function toSvg(model: any, forPaper: boolean) {
   }
 }
 
-async function rasterise(svg: { text: string; width: number; height: number }) {
-  const image = new Image()
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.text)}`
-  await image.decode()
-  const scale = Math.min(SCALE, LARGEST / Math.max(svg.width, svg.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(svg.width * scale)
-  canvas.height = Math.round(svg.height * scale)
-  const context = canvas.getContext('2d')!
-  context.drawImage(image, 0, 0, canvas.width, canvas.height)
-  return canvas
-}
-
 export async function exportImage(model: any, format: ExportFormat, forPaper: boolean): Promise<Uint8Array> {
   const svg = toSvg(model, forPaper)
   if (format === 'svg') return new TextEncoder().encode(svg.text)
-  const canvas = await rasterise(svg)
-  if (format === 'pdf') return pdf(canvas, svg.width, svg.height)
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-  if (!blob) throw new Error('The picture is too large to make')
-  return new Uint8Array(await blob.arrayBuffer())
+  const canvas = await rasterise(svg, LARGEST)
+  // Screen pixels are 1/96 inch, PDF points 1/72
+  if (format === 'pdf') return pdf([{ canvas: () => canvas, width: svg.width * 0.75, height: svg.height * 0.75 }])
+  return png(canvas)
 }

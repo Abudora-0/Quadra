@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import { chooseFolder, hasProject, newEntry, parentOf } from '../code/actions'
   import CodeEditor from '../code/CodeEditor.svelte'
+  import ExportDialog from '../code/ExportDialog.svelte'
   import FileTree from '../code/FileTree.svelte'
   import OutputPanel from '../code/OutputPanel.svelte'
   import ToolFrame from '../frame/ToolFrame.svelte'
@@ -15,6 +16,9 @@
   import { dialog } from '../ui/prompts.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
   import Icon from '../ui/Icon.svelte'
+
+  /** The file being exported as an image, while the dialog is open */
+  let exporting = $state<string | null>(null)
 
   const language = $derived(app.language)
   const runnable = $derived(canRun(project.active))
@@ -60,7 +64,7 @@
   }
 
   function shortcuts(e: KeyboardEvent) {
-    if (dialog.question) return
+    if (dialog.question || exporting) return
     const key = e.key.toLowerCase()
     if (e.key === 'F5') {
       if (e.shiftKey) stop()
@@ -173,9 +177,13 @@
       {/if}
     </div>
 
-    <OutputPanel />
+    <OutputPanel onexport={() => (exporting = project.active)} />
   </main>
 </ToolFrame>
+
+{#if exporting}
+  <ExportDialog path={exporting} onclose={() => (exporting = null)} />
+{/if}
 
 <style>
   aside {

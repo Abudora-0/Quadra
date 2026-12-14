@@ -4,6 +4,8 @@
   import { clearOutput, endInput, installAndRun, missingPacks, output, useFoundAndRun, outputText, run, send } from '../run.svelte'
   import { projectState, saveSettings } from '../settings.svelte'
 
+  let { onexport }: { onexport: () => void } = $props()
+
   let tab = $state<'output' | 'input' | 'problems'>('output')
   let line = $state('')
   let copied = $state(false)
@@ -90,7 +92,7 @@
     <div class="tools">
       <button disabled={!segments.length || run.running} onclick={clearOutput}>Clear</button>
       <button disabled={!segments.length} onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
-      <button disabled title="Export is not available yet">Export as image</button>
+      <button disabled={!project.active} title="Code and output as PNG, PDF or SVG" onclick={onexport}>Export as image</button>
     </div>
   </div>
 
