@@ -13,12 +13,16 @@ mod runner;
 mod settings;
 mod sql;
 mod sqlite;
+mod startup;
 
 use std::thread;
 use std::time::Duration;
 use tauri::{Manager, RunEvent, WebviewWindowBuilder};
 
 pub fn run() {
+    if !startup::ready() {
+        return;
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(runner::Runner::default())
@@ -83,7 +87,10 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("failed to start Quadra")
+        .unwrap_or_else(|error| {
+            startup::tell(&format!("Quadra could not start.\n\n{error}"));
+            std::process::exit(1)
+        })
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 app.state::<mariadb::MariaDb>().stop();

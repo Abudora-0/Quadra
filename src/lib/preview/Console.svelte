@@ -28,7 +28,7 @@
     </span>
     <button disabled={!preview.logs.length} onclick={() => (preview.logs = [])}>Clear</button>
   </header>
-  <div class="list" bind:this={list} onscroll={() => (follow = list.scrollHeight - list.scrollTop - list.clientHeight < 24)}>
+  <div class="list" role="log" aria-label="Page console" bind:this={list} onscroll={() => (follow = list.scrollHeight - list.scrollTop - list.clientHeight < 24)}>
     {#each preview.logs as log (log.id)}
       <div class="entry {log.level}">
         <span class="text">{log.text}</span>

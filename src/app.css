@@ -70,6 +70,21 @@ input {
   outline-offset: 2px;
 }
 
+::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+/* Windows high contrast drops our backgrounds, so selection needs a line */
+@media (forced-colors: active) {
+  [aria-pressed='true'],
+  [aria-selected='true'],
+  [aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 button:disabled,
 input:disabled {
   opacity: 0.5;

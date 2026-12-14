@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "drawio": "node scripts/fetch-drawio.mjs",
+    "icon": "node scripts/make-icon.mjs",
     "predev": "npm run drawio",
     "prebuild": "npm run drawio",
     "dev": "vite",
@@ -12,7 +13,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri",
     "app": "tauri build --no-bundle",
-    "ship": "tauri build --no-bundle && node scripts/collect-build.mjs"
+    "ship": "tauri build --no-bundle && node scripts/release.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

@@ -43,9 +43,9 @@ export const paper: Colors = {
   page: '#FFFFFF',
   box: '#F1F6F3',
   text: '#1F2D2B',
-  label: '#5E7A74',
+  label: '#567069',
   meta: '#44625C',
-  faint: '#9AB0AA',
+  faint: '#567069',
   rule: '#D7E3DE',
   out: '#12302F',
   outText: '#DDEBE6',
@@ -57,8 +57,8 @@ export const paper: Colors = {
     type: '#00796B',
     function: '#1565C0',
     string: '#2E7D32',
-    number: '#E65100',
-    comment: '#78909C',
+    number: '#B84300',
+    comment: '#546E7A',
   },
 }
 

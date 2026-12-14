@@ -185,5 +185,6 @@ Decisions (confirmed by the owner, 2026-12-13):
 - Title bar: window buttons are merged into the 52 px top bar. Windows 11 snap layouts flyout is not done yet.
 - Portable zip is the main download. WebView2 data stays in data/ beside the exe.
 - Name: keep Quadra, check again before any public release.
+- Installer (2026-12-14): a setup file that writes nothing to the registry, so it is not listed in Installed apps and brings its own uninstaller. Built by `npm run ship` next to the portable zip.
 
 Design mockups: docs/design/quadra-screens.html (nine screens, open in a browser). Where they differ from the tables above, follow the mockups for layout and this file for versions.

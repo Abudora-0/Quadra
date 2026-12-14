@@ -39,4 +39,22 @@
     transform: translateX(16px);
     background: var(--bg);
   }
+  /* In Windows high contrast the knob is only a background, so keep it drawn */
+  @media (forced-colors: active) {
+    button {
+      forced-color-adjust: none;
+      border-color: ButtonText;
+      background: ButtonFace;
+    }
+    span {
+      background: ButtonText;
+    }
+    button[aria-checked='true'] {
+      border-color: Highlight;
+      background: Highlight;
+    }
+    button[aria-checked='true'] span {
+      background: HighlightText;
+    }
+  }
 </style>

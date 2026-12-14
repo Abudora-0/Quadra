@@ -97,8 +97,11 @@
   </div>
 
   {#if tab === 'output'}
+    <!-- A log, so screen readers hear new output -->
     <div
       class="console"
+      role="log"
+      aria-label="Program output"
       bind:this={box}
       onscroll={() => (follow = !!box && box.scrollHeight - box.scrollTop - box.clientHeight < 24)}
     >

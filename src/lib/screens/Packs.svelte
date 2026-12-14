@@ -229,7 +229,12 @@
                 </div>
                 <span class="status {item.tone ?? ''}" title={item.hint}>{item.status}</span>
                 <span class="size">{item.size ?? ''}</span>
-                <button class:primary={item.primary} disabled={!item.action} onclick={item.action}>{item.button}</button>
+                <button
+                  class:primary={item.primary}
+                  disabled={!item.action}
+                  aria-label="{item.button} {row.name}"
+                  onclick={item.action}>{item.button}</button
+                >
               </div>
               {#if packs.installing === row.id && packs.progress}
                 <div class="progress"><span style:width="{(packs.progress.done / packs.progress.total) * 100}%"></span></div>

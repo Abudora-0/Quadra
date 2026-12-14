@@ -23,7 +23,7 @@ const lagoon = palette('#0A1F21', '#0C2528', '#0F2A2D', '#14363A', '#1F4A4F', '#
 
 export const toolThemes = {
   lagoon,
-  data: palette('#081F26', '#0A2429', '#0A252D', '#123844', '#1B4A58', '#2A6A7E', '#5CC8E0'),
+  data: palette('#081F26', '#092126', '#0A252D', '#123844', '#1B4A58', '#2A6A7E', '#5CC8E0'),
   diagrams: { ...lagoon, accent: '#9FE3D6' },
   preview: { ...lagoon, accent: '#E4EEE9' },
 }

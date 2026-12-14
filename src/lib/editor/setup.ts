@@ -254,7 +254,11 @@ export function createState(
       language(path),
       syntaxHighlighting(highlight),
       theme,
-      EditorView.contentAttributes.of({ 'aria-label': `Code in ${path}`, spellcheck: 'false' }),
+      EditorView.contentAttributes.of({
+        'aria-label': `Code in ${path}`,
+        'aria-description': 'Tab indents. Press Escape, then Tab, to leave the editor.',
+        spellcheck: 'false',
+      }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged || update.selectionSet) onUpdate(update.state, update.docChanged)
       }),

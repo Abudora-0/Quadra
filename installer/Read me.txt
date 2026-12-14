@@ -1,0 +1,18 @@
+Quadra
+Code, databases, diagrams and live web preview in one window.
+
+Start Quadra.exe. There is nothing else to set up.
+
+The file is not signed, so Windows may say the publisher is unknown.
+Choose "More info", then "Run anyway".
+
+Everything Quadra saves stays in this folder:
+
+  projects   your files
+  packs      compilers and databases you add
+  data       settings
+
+To move or back up Quadra, copy the whole folder. It also works from a USB
+drive: turn on Portable mode on the Packs screen first.
+
+To remove a copy you unzipped yourself, delete the folder.
