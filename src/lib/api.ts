@@ -90,6 +90,9 @@ export const api = {
   readFile: (root: string, path: string) => invoke<FileText>('read_file', { root, path }),
   writeFile: (root: string, path: string, file: FileText) =>
     invoke<void>('write_file', { root, path, ...file }),
+  saveExport: (path: string, bytes: Uint8Array) =>
+    // The picture travels as raw bytes, the path beside it
+    invoke<void>('save_export', bytes, { headers: { path: encodeURIComponent(path) } }),
   createEntry: (root: string, path: string, dir: boolean) =>
     invoke<void>('create_entry', { root, path, dir }),
   renameEntry: (root: string, from: string, to: string) =>

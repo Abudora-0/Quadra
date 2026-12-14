@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "drawio": "node scripts/fetch-drawio.mjs",
+    "predev": "npm run drawio",
+    "prebuild": "npm run drawio",
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",

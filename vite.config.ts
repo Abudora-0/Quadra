@@ -6,5 +6,6 @@ export default defineConfig({
   clearScreen: false,
   // Tauri expects a fixed port in dev
   server: { port: 1420, strictPort: true },
-  build: { target: 'chrome110' },
+  // canvas.html is the diagram drawing surface, shown in a frame
+  build: { target: 'chrome110', rollupOptions: { input: ['index.html', 'canvas.html'] } },
 })

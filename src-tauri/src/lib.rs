@@ -33,6 +33,7 @@ pub fn run() {
             files::read_file,
             files::write_file,
             files::create_entry,
+            files::save_export,
             files::rename_entry,
             files::delete_entry,
             settings::load_settings,

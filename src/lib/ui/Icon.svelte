@@ -16,6 +16,14 @@
     back: 'M15 5l-7 7 7 7',
     refresh: 'M20 12a8 8 0 11-2.6-5.9M20 4v5h-5',
     close: 'M6 6l12 12M18 6L6 18',
+    undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
+    redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3',
+    grid: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
+    align: 'M4 3v18M8 6h12v4H8zM8 14h7v4H8z',
+    fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+    plus: 'M12 5v14M5 12h14',
+    minus: 'M5 12h14',
+    file: 'M13 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V9l-6-6v6h6',
   }
 
   let { name, size = 22, stroke = 1.7 }: { name: string; size?: number; stroke?: number } = $props()

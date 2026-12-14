@@ -1,0 +1,66 @@
+/* The frame holding the drawing. Lagoon, like the screen around it. */
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #0c2528;
+  font-family: 'Familjen Grotesk', 'Segoe UI', sans-serif;
+  user-select: none;
+}
+
+#canvas {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  outline: none;
+  cursor: default;
+  touch-action: none;
+}
+
+#canvas.grid {
+  background-image: radial-gradient(#1f4a4f 1px, transparent 1.5px);
+}
+
+#canvas.panning,
+#canvas.panning * {
+  cursor: grabbing !important;
+}
+
+.mxRubberband {
+  position: absolute;
+  border: 1px solid #9fe3d6;
+  border-radius: 3px;
+  background: #9fe3d6;
+  opacity: 0.2;
+}
+
+.mxCellEditor {
+  overflow: visible;
+  word-wrap: normal;
+  cursor: text;
+  user-select: text;
+  outline: none;
+  color: #ddebe6;
+  caret-color: #9fe3d6;
+}
+
+.mxCellEditor *::selection,
+.mxCellEditor::selection {
+  background: #2b6a70;
+}
+
+textarea.mxCellEditor {
+  border: 0;
+  background: transparent;
+  resize: none;
+}
+
+/* The faint guide text while a connection is dragged */
+.mxTooltip {
+  display: none;
+}

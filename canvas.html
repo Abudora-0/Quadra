@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Diagram canvas</title>
+  </head>
+  <body>
+    <div id="canvas" class="grid" tabindex="0" aria-label="Diagram canvas"></div>
+    <!-- draw.io's library expects to be loaded this way, before our code -->
+    <script src="/canvas-config.js"></script>
+    <script src="/drawio/app.min.js"></script>
+    <script src="/drawio/mermaid.min.js"></script>
+    <script type="module" src="/src/lib/diagrams/canvas.ts"></script>
+  </body>
+</html>

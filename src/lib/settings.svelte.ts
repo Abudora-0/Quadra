@@ -9,6 +9,8 @@ export interface ProjectState {
   inputs: Record<string, string>
   /** The SQLite file the Data screen has open */
   database?: string
+  /** The file the Diagrams screen has open */
+  diagram?: string
 }
 
 export interface Recent {

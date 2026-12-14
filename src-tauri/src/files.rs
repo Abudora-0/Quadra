@@ -1,6 +1,7 @@
 //! Project files. They are plain files in a folder the user can open anywhere.
 
 use crate::paths::{self, inside, resolve_root};
+use crate::preview::percent_decode;
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
@@ -132,6 +133,28 @@ fn encode(text: &str, bom: bool, crlf: bool) -> Vec<u8> {
 pub fn write_file(root: String, path: String, text: String, bom: bool, crlf: bool) -> Result<(), String> {
     let file = inside(&root, &path)?;
     paths::write_atomic(&file, &encode(&text, bom, crlf)).map_err(message)
+}
+
+/// Write an exported picture where the user chose in the save dialog.
+#[tauri::command(async)]
+pub fn save_export(request: tauri::ipc::Request) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Nothing to save.".into());
+    };
+    let path = request
+        .headers()
+        .get("path")
+        .and_then(|value| value.to_str().ok())
+        .and_then(percent_decode)
+        .map(std::path::PathBuf::from)
+        .ok_or("No place to save it.")?;
+    let known = path
+        .extension()
+        .is_some_and(|ext| ["png", "svg", "pdf"].iter().any(|kind| ext.eq_ignore_ascii_case(kind)));
+    if !known {
+        return Err("Diagrams export to PNG, SVG or PDF.".into());
+    }
+    paths::write_atomic(&path, bytes).map_err(message)
 }
 
 #[tauri::command(async)]

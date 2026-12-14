@@ -9,6 +9,7 @@ import './app.css'
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { mount } from 'svelte'
+import { flushDiagram } from './lib/diagrams.svelte'
 import App from './App.svelte'
 import { watchMemory } from './lib/memory.svelte'
 import { behaveLikeNativeApp } from './lib/native'
@@ -31,7 +32,7 @@ if (isTauri()) {
 
   // Save before closing, and ask if that is not possible
   appWindow.onCloseRequested(async (event) => {
-    const saved = await flushAll()
+    const saved = [await flushAll(), await flushDiagram()].every(Boolean)
     await flushSettings().catch(console.error)
     if (saved) return
     event.preventDefault()

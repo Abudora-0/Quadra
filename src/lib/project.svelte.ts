@@ -1,6 +1,7 @@
 /** The open project: its file tree, tabs and autosave. */
 import type { EditorState } from '@codemirror/state'
 import { api, type TreeNode } from './api'
+import { isDiagram } from './diagrams/catalog'
 import { createState } from './editor/setup'
 import { go, setLanguage } from './nav.svelte'
 import { addRecent, DEFAULT_ROOT, projectState, saveSettings, settings } from './settings.svelte'
@@ -154,6 +155,14 @@ export async function openFile(path: string, line?: number) {
     go('data')
     return
   }
+  // Diagrams open on their own screen
+  if (isDiagram(path)) {
+    projectState(project.root).diagram = path
+    addRecent(project.root, path)
+    saveSettings()
+    go('diagrams')
+    return
+  }
   try {
     await load(path)
   } catch (error) {
@@ -239,6 +248,7 @@ export async function renameEntry(from: string, to: string) {
   const state = projectState(project.root)
   const renamed = (path: string) => (path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path)
   state.inputs = Object.fromEntries(Object.entries(state.inputs).map(([path, text]) => [renamed(path), text]))
+  state.diagram &&= renamed(state.diagram)
   settings.recent = settings.recent.map((item) =>
     item.root === project.root ? { ...item, path: renamed(item.path) } : item,
   )

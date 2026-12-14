@@ -28,6 +28,8 @@
     note: string
     dot: string
     status?: string
+    /** Comes with Quadra, nothing to download */
+    included?: boolean
   }
 
   const groups: { title: string; rows: Row[] }[] = [
@@ -48,13 +50,13 @@
       rows: [
         { id: 'mariadb', name: 'MariaDB 11.8', note: 'MySQL compatible', dot: '#5CC8E0' },
         { id: 'mongodb', name: 'MongoDB', note: 'needs a CPU with AVX', dot: '#5EDC8A' },
-        { id: 'sqlite', name: 'SQLite', note: 'no pack needed', dot: '#8FB4E8', status: 'Built in' },
+        { id: 'sqlite', name: 'SQLite', note: 'no pack needed', dot: '#8FB4E8', status: 'Built in', included: true },
         { id: 'mssql', name: 'SQL Server', note: 'bring your own server', dot: '#FF6B6B', status: 'Connect only' },
       ],
     },
     {
       title: 'Tools',
-      rows: [{ id: 'drawio', name: 'Diagram editor', note: 'draw.io, open source', dot: '#9FE3D6' }],
+      rows: [{ id: 'drawio', name: 'Diagram editor', note: 'draw.io, open source', dot: '#9FE3D6', status: 'Built in', included: true }],
     },
   ]
 
@@ -95,7 +97,7 @@
       return {
         status: found ? `Found ${found.version} on this PC` : (row.status ?? ''),
         tone: found ? 'found' : undefined,
-        button: 'Coming soon',
+        button: row.included ? 'Included' : 'Coming soon',
         hint: found?.path,
       }
     }

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { chooseEngine, loadPractice } from '../data.svelte'
+  import { isDiagram } from '../diagrams/catalog'
+  import { showType } from '../diagrams.svelte'
   import { practices } from '../data/practice'
   import TitleBar from '../frame/TitleBar.svelte'
   import { memory } from '../memory.svelte'
@@ -57,7 +59,7 @@
   }
 
   async function reopen(item: Recent) {
-    go(/\.sql$/i.test(item.path) ? 'data' : 'code')
+    go(isDiagram(item.path) ? 'diagrams' : /\.sql$/i.test(item.path) ? 'data' : 'code')
     try {
       await initProject()
       if (project.root !== item.root) await openProject(item.root)
@@ -75,8 +77,11 @@
     return `${installed.length} ${installed.length === 1 ? 'pack' : 'packs'}, ${readableSize(size)}`
   })
 
-  // Needs the diagram editor, which is not built yet
-  const later = ['ER diagram']
+  async function newErDiagram() {
+    await initProject()
+    await showType('er')
+    go('diagrams')
+  }
 
   function pickPractice(event: MouseEvent) {
     showMenu(
@@ -169,9 +174,7 @@
           {/each}
           <button onclick={newWebsite}>Static website</button>
           <button onclick={pickPractice}>SQL practice database</button>
-          {#each later as name}
-            <button disabled title="Not available yet">{name}</button>
-          {/each}
+          <button onclick={newErDiagram}>ER diagram</button>
         </div>
       </div>
 
