@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quadra: code, databases, diagrams and live preview in one Windows app</title>
+  <meta name="description" content="A free Windows app for university coursework. Run eight languages, query databases, draw diagrams and preview web pages in one small window.">
+  <meta name="theme-color" content="#1C1C1C">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Quadra: one window for the whole lab">
+  <meta property="og:description" content="Code, databases, diagrams and live preview in one free Windows app.">
+  <meta property="og:image" content="https://quadra-desk.vercel.app/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/familjen-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="titlebar">
+    <a class="brand" href="#top">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><g transform="translate(0 0)"><rect width="13" height="13" rx="3.6" fill="#2F7DF6"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M4.4 3.9L2.4 6.5L4.4 9.1M8.6 3.9L10.6 6.5L8.6 9.1M7.4 3.2L5.6 9.8"/></g><g transform="translate(15 0)"><rect width="13" height="13" rx="3.6" fill="#8B5CF6"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M10 3.8L9.93 4.07L9.73 4.34L9.41 4.58L8.97 4.79L8.44 4.96L7.84 5.09L7.18 5.17L6.5 5.2L5.82 5.17L5.16 5.09L4.56 4.96L4.03 4.79L3.59 4.58L3.27 4.34L3.07 4.07L3 3.8L3.07 3.53L3.27 3.26L3.59 3.02L4.03 2.81L4.56 2.64L5.16 2.51L5.82 2.43L6.5 2.4L7.18 2.43L7.84 2.51L8.44 2.64L8.97 2.81L9.41 3.02L9.73 3.26L9.93 3.53L10 3.8M3 3.8L3 9.2M10 3.8L10 9.2M10 6.5L9.98 6.64L9.93 6.77L9.85 6.91L9.73 7.04L9.59 7.16L9.41 7.28L9.21 7.39L8.97 7.49L8.72 7.58L8.44 7.66L8.15 7.73L7.84 7.79L7.52 7.84L7.18 7.87L6.84 7.89L6.5 7.9L6.16 7.89L5.82 7.87L5.48 7.84L5.16 7.79L4.85 7.73L4.56 7.66L4.28 7.58L4.03 7.49L3.79 7.39L3.59 7.28L3.41 7.16L3.27 7.04L3.15 6.91L3.07 6.77L3.02 6.64L3 6.5M10 9.2L9.98 9.34L9.93 9.47L9.85 9.61L9.73 9.74L9.59 9.86L9.41 9.98L9.21 10.09L8.97 10.19L8.72 10.28L8.44 10.36L8.15 10.43L7.84 10.49L7.52 10.54L7.18 10.57L6.84 10.59L6.5 10.6L6.16 10.59L5.82 10.57L5.48 10.54L5.16 10.49L4.85 10.43L4.56 10.36L4.28 10.28L4.03 10.19L3.79 10.09L3.59 9.98L3.41 9.86L3.27 9.74L3.15 9.61L3.07 9.47L3.02 9.34L3 9.2"/></g><g transform="translate(0 15)"><rect width="13" height="13" rx="3.6" fill="#D08700"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M6.5 5L6.5 6.6M3.9 8L3.9 6.6L9.1 6.6L9.1 8"/><rect x="4.5" y="2.4" width="4" height="2.8" rx="0.7" fill="#fff"/><rect x="2.1" y="8" width="3.6" height="2.8" rx="0.7" fill="#fff"/><rect x="7.3" y="8" width="3.6" height="2.8" rx="0.7" fill="#fff"/></g><g transform="translate(15 15)"><rect width="13" height="13" rx="3.6" fill="#E8622C"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M10.5 6.5L10.42 7.28L10.2 8.03L9.83 8.72L9.33 9.33L8.72 9.83L8.03 10.2L7.28 10.42L6.5 10.5L5.72 10.42L4.97 10.2L4.28 9.83L3.67 9.33L3.17 8.72L2.8 8.03L2.58 7.28L2.5 6.5L2.58 5.72L2.8 4.97L3.17 4.28L3.67 3.67L4.28 3.17L4.97 2.8L5.72 2.58L6.5 2.5L7.28 2.58L8.03 2.8L8.72 3.17L9.33 3.67L9.83 4.28L10.2 4.97L10.42 5.72L10.5 6.5M8.3 6.5L8.27 7.28L8.16 8.03L8 8.72L7.77 9.33L7.5 9.83L7.19 10.2L6.85 10.42L6.5 10.5L6.15 10.42L5.81 10.2L5.5 9.83L5.23 9.33L5 8.72L4.84 8.03L4.73 7.28L4.7 6.5L4.73 5.72L4.84 4.97L5 4.28L5.23 3.67L5.5 3.17L5.81 2.8L6.15 2.58L6.5 2.5L6.85 2.58L7.19 2.8L7.5 3.17L7.77 3.67L8 4.28L8.16 4.97L8.27 5.72L8.3 6.5M2.5 6.5L10.5 6.5"/></g></svg>
+      Quadra
+    </a>
+    <nav aria-label="Page">
+      <a href="#tools">Tools</a>
+      <a href="#export">Export</a>
+      <a href="#size">Size</a>
+      <a href="#download">Download</a>
+    </nav>
+    <a class="github" href="https://github.com/Abudora-0/Quadra">GitHub</a>
+    <a class="run" href="https://github.com/Abudora-0/Quadra/releases/latest/download/Quadra-Setup.exe">
+      <svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1l9 5-9 5z" fill="currentColor"/></svg>
+      Get it
+    </a>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="intro">
+        <h1>One window for the whole lab.</h1>
+        <div>
+          <p>Quadra is a free Windows app for university coursework. Write and run code, query a database, draw the ER diagram and watch your web page update, without touching PATH.</p>
+          <p class="actions">
+            <a class="button solid" href="https://github.com/Abudora-0/Quadra/releases/latest/download/Quadra-Setup.exe">Download for Windows</a>
+            <a class="button" href="https://github.com/Abudora-0/Quadra/releases/latest/download/Quadra-portable.zip">Portable zip</a>
+          </p>
+          <p class="fine">Version 0.1.0, about 7 MB, Windows 10 or later (64-bit)</p>
+        </div>
+      </div>
+
+      <figure class="window">
+        <div class="bar">
+          <div class="chips" id="chips" role="group" aria-label="Language"></div>
+          <button class="run" id="run" type="button">
+            <svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1l9 5-9 5z" fill="currentColor"/></svg>
+            Run
+          </button>
+        </div>
+        <div class="panes">
+          <div class="editor">
+            <p class="tab" id="file">grades.py</p>
+            <pre class="code" id="code" tabindex="0" aria-label="Source code">marks = {"Asha": [92, 88, 95]}</pre>
+          </div>
+          <div class="output">
+            <p class="tab">Output</p>
+            <div id="output" aria-live="polite"></div>
+          </div>
+        </div>
+        <p class="status"><span id="pack">Python pack, 33 MB download</span><span>A replay of the Code screen</span></p>
+      </figure>
+      <p class="caption">Pick a language. The page takes its colour, the same way the app does.</p>
+    </section>
+
+    <section class="tools" id="tools">
+      <h2>Four tools share one frame</h2>
+      <div class="split">
+        <nav class="mark" aria-label="Tools">
+          <a href="#code-tool" class="t1"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#2F7DF6"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M4.4 3.9L2.4 6.5L4.4 9.1M8.6 3.9L10.6 6.5L8.6 9.1M7.4 3.2L5.6 9.8"/></svg><span>Code</span></a>
+          <a href="#data-tool" class="t2"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#8B5CF6"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M10 3.8L9.93 4.07L9.73 4.34L9.41 4.58L8.97 4.79L8.44 4.96L7.84 5.09L7.18 5.17L6.5 5.2L5.82 5.17L5.16 5.09L4.56 4.96L4.03 4.79L3.59 4.58L3.27 4.34L3.07 4.07L3 3.8L3.07 3.53L3.27 3.26L3.59 3.02L4.03 2.81L4.56 2.64L5.16 2.51L5.82 2.43L6.5 2.4L7.18 2.43L7.84 2.51L8.44 2.64L8.97 2.81L9.41 3.02L9.73 3.26L9.93 3.53L10 3.8M3 3.8L3 9.2M10 3.8L10 9.2M10 6.5L9.98 6.64L9.93 6.77L9.85 6.91L9.73 7.04L9.59 7.16L9.41 7.28L9.21 7.39L8.97 7.49L8.72 7.58L8.44 7.66L8.15 7.73L7.84 7.79L7.52 7.84L7.18 7.87L6.84 7.89L6.5 7.9L6.16 7.89L5.82 7.87L5.48 7.84L5.16 7.79L4.85 7.73L4.56 7.66L4.28 7.58L4.03 7.49L3.79 7.39L3.59 7.28L3.41 7.16L3.27 7.04L3.15 6.91L3.07 6.77L3.02 6.64L3 6.5M10 9.2L9.98 9.34L9.93 9.47L9.85 9.61L9.73 9.74L9.59 9.86L9.41 9.98L9.21 10.09L8.97 10.19L8.72 10.28L8.44 10.36L8.15 10.43L7.84 10.49L7.52 10.54L7.18 10.57L6.84 10.59L6.5 10.6L6.16 10.59L5.82 10.57L5.48 10.54L5.16 10.49L4.85 10.43L4.56 10.36L4.28 10.28L4.03 10.19L3.79 10.09L3.59 9.98L3.41 9.86L3.27 9.74L3.15 9.61L3.07 9.47L3.02 9.34L3 9.2"/></svg><span>Data</span></a>
+          <a href="#diagram-tool" class="t3"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#D08700"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M6.5 5L6.5 6.6M3.9 8L3.9 6.6L9.1 6.6L9.1 8"/><rect x="4.5" y="2.4" width="4" height="2.8" rx="0.7" fill="#fff"/><rect x="2.1" y="8" width="3.6" height="2.8" rx="0.7" fill="#fff"/><rect x="7.3" y="8" width="3.6" height="2.8" rx="0.7" fill="#fff"/></svg><span>Diagrams</span></a>
+          <a href="#preview-tool" class="t4"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#E8622C"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M10.5 6.5L10.42 7.28L10.2 8.03L9.83 8.72L9.33 9.33L8.72 9.83L8.03 10.2L7.28 10.42L6.5 10.5L5.72 10.42L4.97 10.2L4.28 9.83L3.67 9.33L3.17 8.72L2.8 8.03L2.58 7.28L2.5 6.5L2.58 5.72L2.8 4.97L3.17 4.28L3.67 3.67L4.28 3.17L4.97 2.8L5.72 2.58L6.5 2.5L7.28 2.58L8.03 2.8L8.72 3.17L9.33 3.67L9.83 4.28L10.2 4.97L10.42 5.72L10.5 6.5M8.3 6.5L8.27 7.28L8.16 8.03L8 8.72L7.77 9.33L7.5 9.83L7.19 10.2L6.85 10.42L6.5 10.5L6.15 10.42L5.81 10.2L5.5 9.83L5.23 9.33L5 8.72L4.84 8.03L4.73 7.28L4.7 6.5L4.73 5.72L4.84 4.97L5 4.28L5.23 3.67L5.5 3.17L5.81 2.8L6.15 2.58L6.5 2.5L6.85 2.58L7.19 2.8L7.5 3.17L7.77 3.67L8 4.28L8.16 4.97L8.27 5.72L8.3 6.5M2.5 6.5L10.5 6.5"/></svg><span>Live preview</span></a>
+        </nav>
+        <div class="stack">
+          <article id="code-tool" data-tool="t1">
+            <h3>Eight languages, one Run button</h3>
+            <p>Python, C, C++, C#, Java, JavaScript, TypeScript and PHP. Output appears as the program runs, you can type input while it waits, and Stop ends it. Quadra uses a compiler already on your PC, or offers to download one the first time you press Run.</p>
+            <img src="img/code.webp" width="1600" height="1000" loading="lazy" alt="Quadra's Code screen running a Python program, with its output below the editor">
+          </article>
+          <article id="data-tool" data-tool="t2">
+            <h3>Query a real database</h3>
+            <p>SQLite is built in. MySQL practice runs on MariaDB, which starts when you first use it and sleeps after ten idle minutes. MongoDB is an optional download, and SQL Server connects to a server you already have. Three practice databases load in one click, and results export to CSV.</p>
+            <img src="img/data.webp" width="1600" height="1000" loading="lazy" alt="Quadra's Data screen with a SQL query over a library database and its results">
+          </article>
+          <article id="diagram-tool" data-tool="t3">
+            <h3>Drag it, or type it</h3>
+            <p>Flowchart, UML class, sequence, ER, data flow and use case diagrams. Drag shapes on the canvas or write Mermaid. Point it at a database and it draws the ER diagram for you. Export to PNG, SVG or PDF.</p>
+            <img src="img/diagrams.webp" width="1600" height="1000" loading="lazy" alt="An ER diagram of the library database, generated by Quadra">
+          </article>
+          <article id="preview-tool" data-tool="t4">
+            <h3>See the page while you write it</h3>
+            <p>A built-in server reloads the page as you type, at desktop, tablet and phone widths. The console shows logs and errors with their line numbers. PHP pages work too.</p>
+            <img src="img/preview.webp" width="1600" height="1000" loading="lazy" alt="Quadra's Live preview screen, HTML on the left and the rendered page on the right">
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="export" id="export">
+      <div class="words">
+        <h2>Hand it in as one page</h2>
+        <p>Quadra puts your code and its output on a single sheet and saves it as PNG, PDF or SVG. Add your name, registration number and course at the top. The light look is made for printing.</p>
+        <p>The sheet here follows the language you picked above.</p>
+      </div>
+      <div class="sheet" aria-label="Example of an exported sheet">
+        <p class="head"><span>Programming Lab</span><span>Your name, 2025-XX-000</span></p>
+        <p class="task">Task 3: Average marks</p>
+        <p class="label" id="sheet-file">grades.py</p>
+        <pre class="code" id="sheet-code"></pre>
+        <p class="label">Output</p>
+        <pre class="term" id="sheet-output"></pre>
+        <p class="foot"><span>Made with Quadra</span><span>Page 1 of 1</span></p>
+      </div>
+    </section>
+
+    <section class="size" id="size">
+      <div class="words">
+        <h2>Small to start. Add what your course needs.</h2>
+        <p>Compilers and database servers are separate packs, downloaded from their publishers and checked against their checksums. Tick the ones you would use.</p>
+        <p class="total" aria-live="polite"><strong id="total">40 MB</strong> <span id="total-note">Quadra and 1 pack, to download</span></p>
+      </div>
+      <ul class="packs" id="packs"></ul>
+    </section>
+
+    <section class="download" id="download">
+      <h2>Get Quadra</h2>
+      <div class="choices">
+        <div>
+          <h3>Setup file</h3>
+          <p>Installs for your user account, with Start menu shortcuts and an uninstaller. It asks for no admin rights and writes nothing to the registry.</p>
+          <a class="button solid" href="https://github.com/Abudora-0/Quadra/releases/latest/download/Quadra-Setup.exe">Download Quadra-Setup.exe</a>
+          <p class="fine">6.6 MB</p>
+          <p class="hash">SHA-256 <code>a9fda4c5a855d5d0ea771e3ee2a65c88e49da9faae3362f9339a4416eed201c3</code></p>
+        </div>
+        <div>
+          <h3>Portable zip</h3>
+          <p>Unzip it anywhere, including a USB drive, and start Quadra.exe. Turn on Portable mode on the Packs screen before you move it between PCs.</p>
+          <a class="button" href="https://github.com/Abudora-0/Quadra/releases/latest/download/Quadra-portable.zip">Download Quadra-portable.zip</a>
+          <p class="fine">7.4 MB</p>
+          <p class="hash">SHA-256 <code>e7f75fbc420204d710845f1e0b7c0768e42a18ce633f5e7b7aefbde71b2f11c1</code></p>
+        </div>
+        <div class="folder">
+          <h3>Everything stays in its folder</h3>
+          <pre>Quadra
+├─ Quadra.exe
+├─ projects   your files
+├─ packs      compilers, databases
+└─ data       settings</pre>
+          <p>No account, no telemetry, no ads. It works offline once your packs are installed.</p>
+        </div>
+      </div>
+      <p class="warn">The files are not code signed, so Windows may say the publisher is unknown. Choose More info, then Run anyway. Quadra needs Microsoft Edge WebView2, which Windows 11 and most Windows 10 PCs already have.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="tiles">
+      <a href="https://github.com/Abudora-0/Quadra/releases/latest"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#2F7DF6"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M4.4 3.9L2.4 6.5L4.4 9.1M8.6 3.9L10.6 6.5L8.6 9.1M7.4 3.2L5.6 9.8"/></svg><strong>Download</strong><span>Latest release</span></a>
+      <a href="https://github.com/Abudora-0/Quadra"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#8B5CF6"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M10 3.8L9.93 4.07L9.73 4.34L9.41 4.58L8.97 4.79L8.44 4.96L7.84 5.09L7.18 5.17L6.5 5.2L5.82 5.17L5.16 5.09L4.56 4.96L4.03 4.79L3.59 4.58L3.27 4.34L3.07 4.07L3 3.8L3.07 3.53L3.27 3.26L3.59 3.02L4.03 2.81L4.56 2.64L5.16 2.51L5.82 2.43L6.5 2.4L7.18 2.43L7.84 2.51L8.44 2.64L8.97 2.81L9.41 3.02L9.73 3.26L9.93 3.53L10 3.8M3 3.8L3 9.2M10 3.8L10 9.2M10 6.5L9.98 6.64L9.93 6.77L9.85 6.91L9.73 7.04L9.59 7.16L9.41 7.28L9.21 7.39L8.97 7.49L8.72 7.58L8.44 7.66L8.15 7.73L7.84 7.79L7.52 7.84L7.18 7.87L6.84 7.89L6.5 7.9L6.16 7.89L5.82 7.87L5.48 7.84L5.16 7.79L4.85 7.73L4.56 7.66L4.28 7.58L4.03 7.49L3.79 7.39L3.59 7.28L3.41 7.16L3.27 7.04L3.15 6.91L3.07 6.77L3.02 6.64L3 6.5M10 9.2L9.98 9.34L9.93 9.47L9.85 9.61L9.73 9.74L9.59 9.86L9.41 9.98L9.21 10.09L8.97 10.19L8.72 10.28L8.44 10.36L8.15 10.43L7.84 10.49L7.52 10.54L7.18 10.57L6.84 10.59L6.5 10.6L6.16 10.59L5.82 10.57L5.48 10.54L5.16 10.49L4.85 10.43L4.56 10.36L4.28 10.28L4.03 10.19L3.79 10.09L3.59 9.98L3.41 9.86L3.27 9.74L3.15 9.61L3.07 9.47L3.02 9.34L3 9.2"/></svg><strong>Source</strong><span>Read it on GitHub</span></a>
+      <a href="https://github.com/Abudora-0/Quadra/issues"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#D08700"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M6.5 5L6.5 6.6M3.9 8L3.9 6.6L9.1 6.6L9.1 8"/><rect x="4.5" y="2.4" width="4" height="2.8" rx="0.7" fill="#fff"/><rect x="2.1" y="8" width="3.6" height="2.8" rx="0.7" fill="#fff"/><rect x="7.3" y="8" width="3.6" height="2.8" rx="0.7" fill="#fff"/></svg><strong>Report a bug</strong><span>Or ask for a feature</span></a>
+      <a href="#top"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#E8622C"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M10.5 6.5L10.42 7.28L10.2 8.03L9.83 8.72L9.33 9.33L8.72 9.83L8.03 10.2L7.28 10.42L6.5 10.5L5.72 10.42L4.97 10.2L4.28 9.83L3.67 9.33L3.17 8.72L2.8 8.03L2.58 7.28L2.5 6.5L2.58 5.72L2.8 4.97L3.17 4.28L3.67 3.67L4.28 3.17L4.97 2.8L5.72 2.58L6.5 2.5L7.28 2.58L8.03 2.8L8.72 3.17L9.33 3.67L9.83 4.28L10.2 4.97L10.42 5.72L10.5 6.5M8.3 6.5L8.27 7.28L8.16 8.03L8 8.72L7.77 9.33L7.5 9.83L7.19 10.2L6.85 10.42L6.5 10.5L6.15 10.42L5.81 10.2L5.5 9.83L5.23 9.33L5 8.72L4.84 8.03L4.73 7.28L4.7 6.5L4.73 5.72L4.84 4.97L5 4.28L5.23 3.67L5.5 3.17L5.81 2.8L6.15 2.58L6.5 2.5L6.85 2.58L7.19 2.8L7.5 3.17L7.77 3.67L8 4.28L8.16 4.97L8.27 5.72L8.3 6.5M2.5 6.5L10.5 6.5"/></svg><strong>Back to top</strong><span>Try another colour</span></a>
+    </div>
+    <p class="wordmark" aria-hidden="true">Quadra</p>
+    <p class="status"><span>MIT licence</span><span>Made by Abudora</span><span id="theme-name">Matte black</span></p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
