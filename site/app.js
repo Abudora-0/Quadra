@@ -6,7 +6,7 @@ const RESULT = ['Asha    91.7  A', 'Daniel  74.7  B', 'Omar    65.0  C']
 
 const languages = [
   {
-    name: 'Python', dot: '#5FD07A', file: 'grades.py', command: 'python grades.py', pack: 'Python pack, 33 MB download',
+    name: 'Python', icon: 'python', file: 'grades.py', command: 'python grades.py', pack: 'Python pack, 33 MB download',
     accent: '#7BE08A',
     code: lines(
       'marks = {',
@@ -24,7 +24,7 @@ const languages = [
     ),
   },
   {
-    name: 'C', dot: '#6EB1FF', file: 'grades.c', command: 'gcc grades.c -o grades && grades', pack: 'GCC pack, 99 MB download',
+    name: 'C', icon: 'c', file: 'grades.c', command: 'gcc grades.c -o grades && grades', pack: 'GCC pack, 99 MB download',
     accent: '#6EB1FF',
     code: lines(
       '#include <stdio.h>',
@@ -43,7 +43,7 @@ const languages = [
     ),
   },
   {
-    name: 'C++', dot: '#5C7DF0', file: 'grades.cpp', command: 'g++ grades.cpp -o grades && grades', pack: 'GCC pack, shared with C',
+    name: 'C++', icon: 'cplusplus', file: 'grades.cpp', command: 'g++ grades.cpp -o grades && grades', pack: 'GCC pack, shared with C',
     accent: '#6C8CFF',
     code: lines(
       '#include <cstdio>',
@@ -66,7 +66,7 @@ const languages = [
     ),
   },
   {
-    name: 'C#', dot: '#A478E0', file: 'Grades.cs', command: 'dotnet run Grades.cs', pack: '.NET SDK pack, 304 MB download',
+    name: 'C#', icon: 'csharp', file: 'Grades.cs', command: 'dotnet run Grades.cs', pack: '.NET SDK pack, 304 MB download',
     accent: '#B48CFF',
     code: lines(
       'var marks = new Dictionary<string, int[]> {',
@@ -84,7 +84,7 @@ const languages = [
     ),
   },
   {
-    name: 'Java', dot: '#E5765C', file: 'Grades.java', command: 'javac Grades.java && java Grades', pack: 'JDK pack, 205 MB download',
+    name: 'Java', icon: 'java', file: 'Grades.java', command: 'javac Grades.java && java Grades', pack: 'JDK pack, 205 MB download',
     accent: '#FF7A6B',
     code: lines(
       'public class Grades {',
@@ -103,7 +103,7 @@ const languages = [
     ),
   },
   {
-    name: 'JavaScript', dot: '#F0D34A', file: 'grades.js', command: 'node grades.js', pack: 'Node pack, 41 MB download',
+    name: 'JavaScript', icon: 'javascript', file: 'grades.js', command: 'node grades.js', pack: 'Node pack, 41 MB download',
     accent: '#F5D547',
     code: lines(
       'const marks = {',
@@ -120,7 +120,7 @@ const languages = [
     ),
   },
   {
-    name: 'TypeScript', dot: '#4F8FDB', file: 'grades.ts', command: 'tsc grades.ts && node grades.js', pack: 'Node and TypeScript packs, 52 MB',
+    name: 'TypeScript', icon: 'typescript', file: 'grades.ts', command: 'tsc grades.ts && node grades.js', pack: 'Node and TypeScript packs, 52 MB',
     accent: '#35B6F2',
     code: lines(
       'type Student = { name: string; scores: number[] }',
@@ -139,7 +139,7 @@ const languages = [
     ),
   },
   {
-    name: 'PHP', dot: '#8A91D6', file: 'grades.php', command: 'php grades.php', pack: 'PHP pack, 34 MB download',
+    name: 'PHP', icon: 'php', file: 'grades.php', command: 'php grades.php', pack: 'PHP pack, 34 MB download',
     accent: '#8E96FF',
     code: lines(
       '<?php',
@@ -157,7 +157,7 @@ const languages = [
     ),
   },
   {
-    name: 'HTML', dot: '#E8754A', file: 'index.html', command: 'Live preview', pack: 'Built in, no pack needed',
+    name: 'HTML', icon: 'html5', file: 'index.html', command: 'Live preview', pack: 'Built in, no pack needed',
     accent: '#FF8A5C',
     code: lines(
       '<!doctype html>',
@@ -247,7 +247,7 @@ for (const language of languages) {
   const chip = document.createElement('button')
   chip.type = 'button'
   chip.textContent = language.name
-  chip.style.setProperty('--dot', language.dot)
+  chip.insertAdjacentHTML('afterbegin', `<img src="img/lang/${language.icon}-original.svg" alt="">`)
   chip.onclick = () => choose(language)
   $('chips').append(chip)
 }

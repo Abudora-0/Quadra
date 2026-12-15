@@ -32,15 +32,21 @@ The app itself is about 7 MB to download. Compilers and database servers are sep
 
 | Tool | What it does |
 | --- | --- |
-| Code | Python, C, C++, C#, Java, JavaScript, TypeScript and PHP, with live output, an input box, Stop, starter templates and autosave |
+| Code | Python, C, C++, C#, Java, JavaScript, TypeScript and PHP, with live output, saved inputs, Stop, completion, starter templates and autosave |
+| Debugger | Breakpoints, stepping, variables and the call stack for Python, JavaScript, C and C++ |
 | Data | SQLite built in, MySQL practice on MariaDB, MongoDB, and connections to a SQL Server you already have. Practice databases, `.sql` import and CSV export |
-| Diagrams | Flowchart, UML class, sequence, ER, data flow and use case, by dragging shapes or writing Mermaid. It can draw the ER diagram of an open database |
-| Live preview | HTML, CSS, JavaScript and PHP pages that reload as you type, at desktop, tablet and phone widths, with a console |
+| Diagrams | Flowchart, UML class, sequence, ER, data flow and use case, by dragging shapes or writing Mermaid (PlantUML for class, sequence, ER and use case). It can draw the ER diagram of an open database |
+| Live preview | HTML, CSS, JavaScript, PHP and EJS pages that reload as you type, at desktop, tablet and phone widths, with a console |
+| Git | Changes, diffs, commits, history, branches, pull and push, using the Git installed on your PC |
 
-Code and output can be exported together as PNG, PDF or SVG, with your name and registration number at the top and a light look for printing. Each language also has its own colour theme.
+Code and output can be exported together as PNG, PDF or SVG, with your name and registration number at the top and a light look for printing. Each language also has its own accent colour on a matte black window.
+
+There is a MERN template that installs its packages for you, and extensions: folders that add your own snippets, templates and run commands.
 
 <img src="site/img/data.webp" width="860" alt="A SQL query and its results on the Data screen">
 <img src="site/img/diagrams.webp" width="860" alt="An ER diagram generated from the library practice database">
+<img src="site/img/debug.webp" width="860" alt="The debugger paused on a breakpoint">
+<img src="site/img/git.webp" width="860" alt="The Git screen showing changed files and a diff">
 
 ## Install
 
@@ -71,7 +77,7 @@ Quadra needs 64-bit Windows 10 or later and Microsoft Edge WebView2, which Windo
 
 Each pack comes from its publisher and is checked against a pinned checksum before it is unpacked. If a compiler is already on your PC, Quadra can use that one instead.
 
-Everything Quadra saves stays in its own folder, in `projects`, `packs` and `data`. There is no account, telemetry or advertising.
+Everything Quadra saves stays in its own folder, in `projects`, `packs`, `extensions` and `data`. There is no account, telemetry or advertising.
 
 ## Build it yourself
 
@@ -98,13 +104,14 @@ The code is in `src/` (Svelte and TypeScript), `src-tauri/` (Rust) and `site/` (
 
 ## Known limits
 
-- SQL Server support has not been run against a live server yet.
-- There is no debugger, Git interface or language server.
+- SQL Server support has not been run against a live server yet, and MongoDB has not been tried against a server of your own.
+- The debugger has only been tried with Python, Node.js and GCC installed on the PC, not with the downloadable packs.
+- There is no language server, so completion covers common cases only.
 - Windows only.
 
 ## Credits
 
-Diagram editing uses parts of [draw.io](https://github.com/jgraph/drawio) under the Apache License 2.0. The editor is [CodeMirror](https://codemirror.net), the shell is [Tauri](https://tauri.app), and the fonts are Familjen Grotesk and Spline Sans Mono under the SIL Open Font License.
+Diagram editing uses parts of [draw.io](https://github.com/jgraph/drawio) under the Apache License 2.0. EJS (Apache 2.0) renders `.ejs` pages, and the language icons come from [Devicon](https://devicon.dev) (MIT). The editor is [CodeMirror](https://codemirror.net), the shell is [Tauri](https://tauri.app), and the fonts are Familjen Grotesk and Spline Sans Mono under the SIL Open Font License.
 
 ## Licence
 

@@ -7,16 +7,16 @@
 
 /* Matte black. Only the accent changes when a language is picked. */
 :root {
-  --bg: #1C1C1C;
-  --editor: #202020;
-  --panel: #252525;
-  --raised: #2E2E2E;
-  --border: #363636;
-  --strong: #474747;
-  --accent: #5B9DFF;
+  --bg: #181818;
+  --editor: #1C1C1C;
+  --panel: #212121;
+  --raised: #2C2C2C;
+  --border: #343434;
+  --strong: #4A4A4A;
+  --accent: #60CDFF;
   --on-accent: #101010;
   --text: #ECECEC;
-  --muted: #A8A8A8;
+  --muted: #A3A3A3;
   --mono: 'Spline Mono', ui-monospace, Consolas, monospace;
   color-scheme: dark;
   scrollbar-color: var(--strong) var(--bg);
@@ -111,7 +111,7 @@ main > .hero { padding-top: 72px; }
   font: 500 15px 'Familjen', sans-serif;
   cursor: pointer;
 }
-.chips button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+.chips img { width: 16px; height: 16px; }
 .chips button:hover { color: var(--text); }
 .chips button[aria-pressed='true'] { background: var(--raised); border-color: var(--strong); color: var(--text); }
 
@@ -133,7 +133,7 @@ main > .hero { padding-top: 72px; }
 .f { color: #7CC4FF; }
 .s { color: #BFE59A; }
 .n { color: #FFD28A; }
-.c { color: #6F9A94; }
+.c { color: #86909A; }
 .y { color: #9FE3D6; }
 
 .status { display: flex; justify-content: space-between; gap: 16px; padding: 6px 16px; border-top: 1px solid var(--border); background: var(--panel); color: var(--muted); font-size: 13px; }
@@ -149,6 +149,13 @@ main > .hero { padding-top: 72px; }
 .stack article + article { margin-top: 96px; }
 .stack p { max-width: 62ch; margin: 12px 0 26px; color: var(--muted); }
 .stack img { border: 1px solid var(--strong); border-radius: 14px; }
+
+/* Debugger and Git, side by side */
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 40px; }
+.pair p { margin: 10px 0 22px; color: var(--muted); }
+.pair article { display: flex; flex-direction: column; }
+.pair img { margin-top: auto; border: 1px solid var(--strong); border-radius: 12px; }
+.aside { max-width: 70ch; margin-top: 32px; color: var(--muted); }
 
 /* Export: a real sheet of paper on the dark desk */
 .export { display: grid; grid-template-columns: 1fr minmax(0, 1.15fr); gap: 56px; align-items: center; }
@@ -230,7 +237,7 @@ footer .status { flex-wrap: wrap; }
   .github { margin-left: auto; }
   main > section { padding-top: 90px; }
   main > .hero { padding-top: 40px; }
-  .intro, .export, .size, .split, .choices { grid-template-columns: minmax(0, 1fr); }
+  .intro, .export, .size, .split, .choices, .pair { grid-template-columns: minmax(0, 1fr); }
   .intro { gap: 20px; }
   .bar { flex-wrap: wrap; }
   .chips { flex-wrap: wrap; width: 100%; }

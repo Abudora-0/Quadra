@@ -45,7 +45,7 @@ SetFont "Segoe UI" 9
 !define MUI_FINISHPAGE_SHOWREADME_FUNCTION DesktopShortcut
 !insertmacro MUI_PAGE_FINISH
 
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "This removes Quadra, its settings and its packs. Your projects are kept unless you choose otherwise. Packs you moved to another folder are not removed."
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "This removes Quadra, its settings and its packs. Your extensions are kept, and your projects unless you choose otherwise. Packs you moved to another folder are not removed."
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 
@@ -85,10 +85,11 @@ Function CheckFolder
   ${EndIf}
   FindFirst $1 $2 "$INSTDIR\*.*"
   ${DoWhile} $2 != ""
-    ; projects stays behind after an uninstall, so it does not count
+    ; projects and extensions stay behind after an uninstall, so they don't count
     ${If} $2 != "."
     ${AndIf} $2 != ".."
     ${AndIf} $2 != "projects"
+    ${AndIf} $2 != "extensions"
       StrCpy $0 "taken"
     ${EndIf}
     FindNext $1 $2
