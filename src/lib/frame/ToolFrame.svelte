@@ -5,14 +5,12 @@
   import TitleBar from './TitleBar.svelte'
 
   let {
-    logoAccent,
     center,
     actions,
     statusLeft,
     statusCenter = '',
     children,
   }: {
-    logoAccent?: string
     center?: Snippet
     actions?: Snippet
     statusLeft: string
@@ -24,7 +22,7 @@
   const RAM_BAR_MB = 350
 </script>
 
-<TitleBar {logoAccent} {center} {actions} />
+<TitleBar {center} {actions} />
 
 <div class="body">
   <Rail />

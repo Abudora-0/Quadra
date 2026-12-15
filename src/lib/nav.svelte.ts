@@ -1,13 +1,14 @@
 import { languages, toolThemes, type Palette } from './theme/themes'
 
-export type Screen = 'home' | 'code' | 'data' | 'diagrams' | 'preview' | 'packs'
+export type Screen = 'home' | 'code' | 'data' | 'diagrams' | 'preview' | 'git' | 'packs'
 
-/** Order matches the rail and the Ctrl+1 to Ctrl+5 shortcuts. */
+/** Order matches the rail and the Ctrl+1 to Ctrl+6 shortcuts. */
 export const tools: { screen: Screen; label: string; icon: string }[] = [
   { screen: 'code', label: 'Code', icon: 'code' },
   { screen: 'data', label: 'Databases', icon: 'database' },
   { screen: 'diagrams', label: 'Diagrams', icon: 'diagram' },
   { screen: 'preview', label: 'Live preview', icon: 'window' },
+  { screen: 'git', label: 'Git', icon: 'branch' },
   { screen: 'packs', label: 'Packs', icon: 'box' },
 ]
 
@@ -42,7 +43,9 @@ export function currentPalette(): Palette {
       return toolThemes.diagrams
     case 'preview':
       return toolThemes.preview
+    case 'git':
+      return toolThemes.git
     default:
-      return toolThemes.lagoon
+      return toolThemes.home
   }
 }

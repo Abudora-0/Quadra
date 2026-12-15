@@ -1,4 +1,4 @@
-/* The frame holding the drawing. Lagoon, like the screen around it. */
+/* The frame holding the drawing. Matte black, like the screen around it. */
 :root {
   color-scheme: dark;
 }
@@ -8,7 +8,7 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: #0c2528;
+  background: #1c1c1c;
   font-family: 'Familjen Grotesk', 'Segoe UI', sans-serif;
   user-select: none;
 }
@@ -23,7 +23,7 @@ body {
 }
 
 #canvas.grid {
-  background-image: radial-gradient(#1f4a4f 1px, transparent 1.5px);
+  background-image: radial-gradient(#343434 1px, transparent 1.5px);
 }
 
 #canvas.panning,
@@ -33,9 +33,9 @@ body {
 
 .mxRubberband {
   position: absolute;
-  border: 1px solid #9fe3d6;
+  border: 1px solid #f5b93a;
   border-radius: 3px;
-  background: #9fe3d6;
+  background: #f5b93a;
   opacity: 0.2;
 }
 
@@ -45,13 +45,13 @@ body {
   cursor: text;
   user-select: text;
   outline: none;
-  color: #ddebe6;
-  caret-color: #9fe3d6;
+  color: #ececec;
+  caret-color: #f5b93a;
 }
 
 .mxCellEditor *::selection,
 .mxCellEditor::selection {
-  background: #2b6a70;
+  background: #4a4a4a;
 }
 
 textarea.mxCellEditor {

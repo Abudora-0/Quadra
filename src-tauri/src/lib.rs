@@ -3,17 +3,22 @@ mod data;
 mod detect;
 mod download;
 mod files;
+mod debug;
+mod extensions;
+mod git;
 mod languages;
 mod mariadb;
 mod memory;
 mod mongo;
 mod mongo_script;
 mod mssql;
+mod npm;
 mod packs;
 mod paths;
 mod preview;
 mod runner;
 mod settings;
+mod snap;
 mod sql;
 mod sqlite;
 mod startup;
@@ -57,9 +62,27 @@ pub fn run() {
             packs::set_pack_options,
             packs::set_packs_dir,
             runner::run_file,
+            npm::missing_packages,
+            git::git_status,
+            git::git_init,
+            git::git_diff,
+            git::git_stage,
+            git::git_discard,
+            git::git_commit,
+            git::git_identity,
+            git::git_log,
+            git::git_show,
+            git::git_branches,
+            git::git_switch,
+            git::git_sync,
             runner::send_input,
             runner::end_input,
             runner::stop_run,
+            runner::debug_step,
+            extensions::list_extensions,
+            extensions::set_extension,
+            extensions::open_extensions,
+            runner::debug_breakpoints,
             preview::start_preview,
             preview::open_in_browser,
             data::db_run,
@@ -77,6 +100,7 @@ pub fn run() {
             mongo::mongo_export,
             mssql::mssql_connect,
             mssql::mssql_disconnect,
+            snap::place_maximize_button,
         ])
         .setup(|app| {
             // The window is built here (not from the config) so WebView2 keeps its
@@ -93,6 +117,10 @@ pub fn run() {
             let handle = app.handle().clone();
             thread::spawn(move || loop {
                 thread::sleep(Duration::from_secs(20));
+                // A running program may be connected to either of them
+                if handle.state::<runner::Runner>().child_pid().is_some() {
+                    continue;
+                }
                 handle.state::<mariadb::MariaDb>().sleep_if_idle();
                 handle.state::<mongo::MongoDb>().sleep_if_idle();
             });

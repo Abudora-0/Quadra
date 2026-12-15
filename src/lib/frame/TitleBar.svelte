@@ -5,16 +5,15 @@
   import WindowControls from './WindowControls.svelte'
 
   let {
-    logoAccent,
     center,
     actions,
-  }: { logoAccent?: string; center?: Snippet; actions?: Snippet } = $props()
+  }: { center?: Snippet; actions?: Snippet } = $props()
 </script>
 
 <!-- The bar doubles as the window title bar, so empty areas drag the window -->
 <header data-tauri-drag-region>
   <button class="brand" aria-label="Home" title="Home (Ctrl+0)" onclick={() => go('home')}>
-    <Logo first={logoAccent} />
+    <Logo />
     <span>Quadra</span>
   </button>
   <div class="center" data-tauri-drag-region>{@render center?.()}</div>
@@ -43,6 +42,12 @@
     font-weight: 700;
     font-size: 17px;
     letter-spacing: 0.2px;
+  }
+  /* The logo alone on a narrow window, so the screen's own controls fit */
+  @media (max-width: 1200px) {
+    .brand span {
+      display: none;
+    }
   }
   .center {
     flex: 1;

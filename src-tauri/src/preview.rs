@@ -21,6 +21,11 @@ const FIRST_PORT: u16 = 5173;
 const CONSOLE_PATH: &str = "/__quadra/console.js";
 const CONSOLE_SCRIPT: &str = include_str!("preview_console.js");
 const CONSOLE_TAG: &str = "<script src=\"/__quadra/console.js\"></script>";
+/// EJS pages are rendered by the browser, with these two scripts
+const EJS_PATH: &str = "/__quadra/ejs.js";
+const EJS_LIBRARY: &str = include_str!("vendor/ejs.min.js");
+const RENDER_PATH: &str = "/__quadra/render.js";
+const RENDER_SCRIPT: &str = include_str!("preview_ejs.js");
 /// Only Quadra and the pages themselves may put a preview in a frame
 const FRAMING: &str = "frame-ancestors 'self' http://tauri.localhost http://localhost:1420";
 const MAX_HEAD: u64 = 32 * 1024;
@@ -240,9 +245,14 @@ fn respond(request: &Request, port: u16, root: &Path) -> Response {
     }
 
     let (path, query) = request.target.split_once('?').unwrap_or((&request.target, ""));
-    if path == CONSOLE_PATH {
-        let script = Body::Bytes(CONSOLE_SCRIPT.into());
-        return Response::new(200, "text/javascript; charset=utf-8", script);
+    let own = match path {
+        CONSOLE_PATH => Some(CONSOLE_SCRIPT),
+        EJS_PATH => Some(EJS_LIBRARY),
+        RENDER_PATH => Some(RENDER_SCRIPT),
+        _ => None,
+    };
+    if let Some(script) = own {
+        return Response::new(200, "text/javascript; charset=utf-8", Body::Bytes(script.into()));
     }
 
     let missing = || {
@@ -260,7 +270,7 @@ fn respond(request: &Request, port: u16, root: &Path) -> Response {
             response.headers.push(("Location".into(), location));
             return response;
         }
-        let Some(index) = ["index.html", "index.htm", "index.php"].into_iter().find(|index| file.join(index).is_file())
+        let Some(index) = ["index.html", "index.htm", "index.php", "index.ejs"].into_iter().find(|index| file.join(index).is_file())
         else {
             return missing();
         };
@@ -278,6 +288,13 @@ fn respond(request: &Request, port: u16, root: &Path) -> Response {
     if !matches!(request.method.as_str(), "GET" | "HEAD") {
         return Response::notice(405, "Only PHP pages can receive a form.");
     }
+    // Included templates and other requests from scripts get the source as it is
+    if extension == "ejs" && request.is_page_load() {
+        return match fs::read_to_string(&file) {
+            Ok(template) => ejs_page(&template, &name),
+            Err(_) => Response::notice(500, "This template is not readable as UTF-8 text."),
+        };
+    }
     let content_type = content_type(&extension);
     let opened = File::open(&file).and_then(|handle| Ok((handle.metadata()?.len(), handle)));
     let Ok((length, handle)) = opened else { return missing() };
@@ -289,6 +306,19 @@ fn respond(request: &Request, port: u16, root: &Path) -> Response {
         return Response::new(200, content_type, Body::Bytes(with_console(page)));
     }
     Response::new(200, content_type, Body::File(handle, length))
+}
+
+/// A page that renders the template itself, so no Node is needed.
+fn ejs_page(template: &str, name: &str) -> Response {
+    let path = percent_decode(name).unwrap_or_else(|| name.to_string());
+    let data = serde_json::json!({ "template": template, "path": path, "console": CONSOLE_TAG });
+    // Nothing in the template may end the script element early
+    let data = data.to_string().replace('<', "\\u003c");
+    let page = format!(
+        "<!doctype html><meta charset=\"utf-8\"><script type=\"application/json\" id=\"__quadra_ejs\">{data}</script>\
+         <script src=\"{EJS_PATH}\"></script><script src=\"{RENDER_PATH}\"></script>"
+    );
+    Response::new(200, "text/html; charset=utf-8", Body::Bytes(page.into_bytes()))
 }
 
 /// The file a URL asks for, relative to the project. None for anything that
@@ -346,7 +376,7 @@ fn content_type(extension: &str) -> &'static str {
         "css" => "text/css; charset=utf-8",
         "js" | "mjs" | "cjs" => "text/javascript; charset=utf-8",
         "json" => "application/json",
-        "txt" | "csv" | "md" => "text/plain; charset=utf-8",
+        "txt" | "csv" | "md" | "ejs" => "text/plain; charset=utf-8",
         "xml" => "application/xml",
         "svg" => "image/svg+xml",
         "png" => "image/png",

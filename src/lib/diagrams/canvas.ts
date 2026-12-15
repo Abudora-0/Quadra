@@ -22,6 +22,7 @@ import {
 import { connectorOf, labelOf, styleOf } from './cells'
 import { exportImage } from './image'
 import { directionOf, fromMermaid, toMermaid } from './mermaid'
+import { fromPlantUml, isPlantUml, PLANTUML_TYPES, toPlantUml } from './plantuml'
 import { dark } from './theme'
 import { applyTheme, decorate } from './setup'
 
@@ -51,7 +52,7 @@ const layer = () => graph.getDefaultParent()
 
 let type: DiagramType = 'flow'
 let current: ConnectorKind = connectors.flow[0]
-/** The Mermaid text as typed, and what the drawing produced for it */
+/** The code as typed (Mermaid or PlantUML), and what the drawing produced for it */
 let source: { code: string; baseline: string } | null = null
 let grid = true
 let loading = false
@@ -118,8 +119,18 @@ function messageHeight(edge: any) {
   return view.getState(edge)?.absolutePoints?.[0]?.y ?? 0
 }
 
+/** In whichever language the code panel is using */
 function generate() {
-  return toMermaid(model, type, directionOf(source?.code ?? ''), messageHeight)
+  const code = source?.code ?? ''
+  const mermaid = toMermaid(model, type, directionOf(code), messageHeight)
+  return mermaid !== null && isPlantUml(code) ? toPlantUml(mermaid, type) : mermaid
+}
+
+function useLanguage(plant: boolean) {
+  // With no baseline the text is always written afresh from the drawing
+  source = plant ? { code: '@startuml\n@enduml', baseline: '' } : null
+  quadra.onChange()
+  report()
 }
 
 /** The first line only names the diagram and its direction, which moving boxes can change */
@@ -564,7 +575,8 @@ function align(how: Align) {
 const nameOf = (cell: any) => readBox(cell)?.name ?? labelOf(cell)
 
 function applyCode(code: string) {
-  const imported = fromMermaid(code, type)
+  const plant = isPlantUml(code) && PLANTUML_TYPES.includes(type)
+  const imported = fromMermaid(plant ? fromPlantUml(code, type) : code, type)
   const before = new Map<string, any>(graph.getChildVertices(layer()).map((cell: any) => [nameOf(cell), cell.geometry]))
   const fresh = before.size === 0
   inOneStep(() => {
@@ -585,7 +597,8 @@ function applyCode(code: string) {
     if (top.some((cell) => cell.vertex && before.has(nameOf(cell)))) graph.resetEdges(top)
   })
   view.validate()
-  source = { code, baseline: generate() ?? '' }
+  source = { code, baseline: '' }
+  source.baseline = generate() ?? ''
   graph.clearSelection()
   if (fresh || !allVisible()) fit(1)
   quadra.onChange()
@@ -696,7 +709,8 @@ const quadra: Canvas = {
       zoomAt(container.clientWidth / 2, container.clientHeight / 2, factor)
     }
   },
-  fromMermaid: applyCode,
+  fromCode: applyCode,
+  useLanguage,
   build,
   image: (format, light) => {
     graph.stopEditing(false)

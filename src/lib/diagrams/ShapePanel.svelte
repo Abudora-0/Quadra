@@ -65,10 +65,10 @@
     <strong>From a database</strong>
     {#if source}
       <p>Draw the tables of {source}. Moving boxes never changes the database.</p>
-      <button class="btn mint" onclick={ondatabase}>Open {source}</button>
+      <button class="btn primary" onclick={ondatabase}>Open {source}</button>
     {:else}
       <p>Draw the tables of a database as an ER diagram.</p>
-      <button class="btn mint" onclick={() => go('data')}>Choose a database</button>
+      <button class="btn primary" onclick={() => go('data')}>Choose a database</button>
     {/if}
   </div>
 {/if}
@@ -100,7 +100,7 @@
     cursor: grab;
   }
   .tile svg {
-    color: #9fe3d6;
+    color: var(--accent);
   }
   .tile:hover {
     background: var(--raised);
@@ -132,7 +132,7 @@
   }
   .hint {
     font: 12px var(--mono);
-    color: #9fe3d6;
+    color: var(--accent);
   }
   p {
     margin: 8px 0 12px;
@@ -152,15 +152,15 @@
     margin: 4px 0 10px;
     overflow-wrap: anywhere;
   }
-  .mint {
+  .primary {
     width: 100%;
     justify-content: center;
-    border-color: #9fe3d6;
-    background: #9fe3d6;
+    border-color: var(--accent);
+    background: var(--accent);
     color: var(--bg);
     font-weight: 700;
   }
-  .mint:hover:enabled {
-    background: #b6ece2;
+  .primary:hover:enabled {
+    filter: brightness(1.1);
   }
 </style>

@@ -51,6 +51,21 @@ export type RunEvent =
   | { type: 'output'; stream: 'out' | 'err'; text: string }
   | { type: 'started' }
   | { type: 'exit'; code: number | null; ms: number; stopped: boolean }
+  | ({ type: 'paused' } & Pause)
+
+export interface Pause {
+  reason: 'breakpoint' | 'step' | 'exception'
+  message: string
+  /** Where the program is, the innermost call first */
+  frames: { name: string; file: string; line: number; locals: { name: string; value: string }[] }[]
+}
+
+export interface Breakpoint {
+  file: string
+  line: number
+}
+
+export type Step = 'continue' | 'over' | 'into' | 'out'
 
 /** The engines that take SQL */
 export type Engine = 'sqlite' | 'mysql' | 'mssql'
@@ -117,7 +132,68 @@ function channel<T>(onMessage: (message: T) => void) {
   return result
 }
 
+export interface Change {
+  path: string
+  /** Where a renamed file used to be */
+  from: string | null
+  /** Git's letter for what is ready to commit, and for what is not yet */
+  staged: string | null
+  unstaged: string | null
+}
+
+export interface GitStatus {
+  installed: boolean
+  /** The top folder of the repository the project is in */
+  repo: string | null
+  /** False when that folder is above the project */
+  own: boolean
+  branch: string
+  upstream: boolean
+  remote: boolean
+  ahead: number
+  behind: number
+  identity: boolean
+  changes: Change[]
+  more: number
+}
+
+export interface Commit {
+  hash: string
+  author: string
+  when: string
+  subject: string
+  refs: string
+}
+
+export interface Extension {
+  id: string
+  enabled: boolean
+  error: string | null
+  name: string
+  description: string
+  /** By file extension */
+  snippets: Record<string, { prefix: string; detail: string; body: string }[]>
+  templates: { name: string; files: Record<string, string> }[]
+  runners: { name: string; extensions: string[]; compile: string[]; run: string[] }[]
+}
+
 export const api = {
+  listExtensions: () => invoke<{ folder: string; items: Extension[] }>('list_extensions'),
+  setExtension: (id: string, on: boolean) => invoke<void>('set_extension', { id, on }),
+  openExtensions: (example: boolean) => invoke<void>('open_extensions', { example }),
+  gitStatus: (root: string) => invoke<GitStatus>('git_status', { root }),
+  gitInit: (root: string) => invoke<void>('git_init', { root }),
+  gitDiff: (repo: string, path: string, staged: boolean, untracked: boolean) =>
+    invoke<string>('git_diff', { repo, path, staged, untracked }),
+  gitStage: (repo: string, paths: string[], stage: boolean) => invoke<void>('git_stage', { repo, paths, stage }),
+  gitDiscard: (repo: string, path: string, untracked: boolean) => invoke<void>('git_discard', { repo, path, untracked }),
+  gitCommit: (repo: string, message: string) => invoke<void>('git_commit', { repo, message }),
+  gitIdentity: (repo: string, name: string, email: string) => invoke<void>('git_identity', { repo, name, email }),
+  gitLog: (repo: string) => invoke<Commit[]>('git_log', { repo }),
+  gitShow: (repo: string, hash: string) => invoke<string>('git_show', { repo, hash }),
+  gitBranches: (repo: string) => invoke<string[]>('git_branches', { repo }),
+  gitSwitch: (repo: string, branch: string, create: boolean) => invoke<void>('git_switch', { repo, branch, create }),
+  gitSync: (repo: string, push: boolean) => invoke<void>('git_sync', { repo, push }),
   ensureProject: (root: string) => invoke<void>('ensure_project', { root }),
   portablePath: (path: string) => invoke<string>('portable_path', { path }),
   listTree: (root: string) => invoke<TreeNode[]>('list_tree', { root }),
@@ -148,8 +224,20 @@ export const api = {
     invoke<void>('set_pack_options', { useExisting, portable }),
   setPacksDir: (path: string | null) => invoke<void>('set_packs_dir', { path }),
 
-  runFile: (root: string, path: string, input: string, onEvent: (event: RunEvent) => void) =>
-    invoke<void>('run_file', { root, path, input, events: channel(onEvent) }),
+  /** `install` runs npm install first, for a Node project with packages still to fetch */
+  /** Breakpoints run the file under the debugger, null runs it plainly */
+  runFile: (
+    root: string,
+    path: string,
+    input: string,
+    install: boolean,
+    breakpoints: Breakpoint[] | null,
+    onEvent: (event: RunEvent) => void,
+  ) => invoke<void>('run_file', { root, path, input, install, breakpoints, events: channel(onEvent) }),
+  debugStep: (step: Step) => invoke<void>('debug_step', { step }),
+  debugBreakpoints: (root: string, breakpoints: Breakpoint[]) =>
+    invoke<void>('debug_breakpoints', { root, breakpoints }),
+  missingPackages: (root: string, path: string) => invoke<string[]>('missing_packages', { root, path }),
   sendInput: (text: string) => invoke<void>('send_input', { text }),
   endInput: () => invoke<void>('end_input'),
   stopRun: () => invoke<void>('stop_run'),

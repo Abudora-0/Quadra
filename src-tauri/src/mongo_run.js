@@ -20,6 +20,17 @@ const __quadra = {
     const all = db.adminCommand({ listDatabases: 1, nameOnly: true }).databases;
     return all.map((found) => found.name).filter((name) => !['admin', 'config', 'local'].includes(name));
   },
+  // A whole number too long for a JSON number would be rounded on the way, so it travels as text
+  exact(value) {
+    if (value === null || typeof value !== 'object') return value;
+    if (value._bsontype === 'Long') {
+      return Number.isSafeInteger(value.toNumber()) ? value : { $numberLong: value.toString() };
+    }
+    if (Array.isArray(value)) return value.map((item) => this.exact(item));
+    // Other database types and dates are left for EJSON to write
+    if (value._bsontype || value instanceof Date) return value;
+    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, this.exact(item)]));
+  },
   show(value) {
     if (value === undefined) return;
     let docs = [value];
@@ -36,7 +47,7 @@ const __quadra = {
       more = value.length > this.limit;
     }
     try {
-      this.send({ statement: this.statement, docs, more, found });
+      this.send({ statement: this.statement, docs: this.exact(docs), more, found });
     } catch {
       // Things like db itself cannot be written as JSON
       this.send({ statement: this.statement, docs: [String(value)], more: false, found: false });

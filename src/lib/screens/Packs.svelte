@@ -22,6 +22,9 @@
     useExisting,
   } from '../packs.svelte'
   import { ask } from '../ui/prompts.svelte'
+  import LanguageIcon from '../ui/LanguageIcon.svelte'
+  import ExtensionList from '../ui/ExtensionList.svelte'
+  import { refreshExtensions } from '../extensions.svelte'
   import Toggle from '../ui/Toggle.svelte'
 
   interface Row {
@@ -29,6 +32,8 @@
     name: string
     note: string
     dot: string
+    /** Language whose icon stands in for the dot */
+    icon?: string
     status?: string
     /** Comes with Quadra, nothing to download */
     included?: boolean
@@ -40,13 +45,13 @@
     {
       title: 'Languages',
       rows: [
-        { id: 'python', name: 'Python 3.14', note: 'python.org', dot: '#5FD07A' },
-        { id: 'gcc', name: 'GCC 13 (MinGW)', note: 'C and C++', dot: '#6EB1FF' },
-        { id: 'dotnet', name: '.NET 10 SDK', note: 'C#', dot: '#A478E0' },
-        { id: 'jdk', name: 'JDK 21', note: 'Java', dot: '#FF7A6B' },
-        { id: 'node', name: 'Node 26', note: 'JavaScript', dot: '#F0D34A' },
-        { id: 'typescript', name: 'TypeScript 7', note: 'runs on Node', dot: '#4F8FDB' },
-        { id: 'php', name: 'PHP 8.3', note: 'php.net', dot: '#8A91D6' },
+        { id: 'python', icon: 'Python', name: 'Python 3.14', note: 'python.org', dot: '#5FD07A' },
+        { id: 'gcc', icon: 'C++', name: 'GCC 13 (MinGW)', note: 'C and C++', dot: '#6EB1FF' },
+        { id: 'dotnet', icon: 'C#', name: '.NET 10 SDK', note: 'C#', dot: '#A478E0' },
+        { id: 'jdk', icon: 'Java', name: 'JDK 21', note: 'Java', dot: '#FF7A6B' },
+        { id: 'node', icon: 'JavaScript', name: 'Node 26', note: 'JavaScript', dot: '#F0D34A' },
+        { id: 'typescript', icon: 'TypeScript', name: 'TypeScript 7', note: 'runs on Node', dot: '#4F8FDB' },
+        { id: 'php', icon: 'PHP', name: 'PHP 8.3', note: 'php.net', dot: '#8A91D6' },
       ],
     },
     {
@@ -92,6 +97,7 @@
 
   function refresh() {
     refreshPacks()
+    refreshExtensions()
     detectInstalls()
   }
 
@@ -245,7 +251,11 @@
             {@const item = view(row)}
             <li aria-label={row.name}>
               <div class="row">
-                <span class="dot" style:background={row.dot}></span>
+                {#if row.icon}
+                  <LanguageIcon name={row.icon} size={18} />
+                {:else}
+                  <span class="dot" style:background={row.dot}></span>
+                {/if}
                 <div class="what">
                   <span class="name">{row.name}</span>
                   <span class="about">{row.note}</span>
@@ -269,6 +279,9 @@
           {/each}
         </ul>
       {/each}
+
+      <h2 class="label">Extensions</h2>
+      <ExtensionList />
     </div>
 
     {#if overview}

@@ -1,24 +1,24 @@
 :root {
-  /* Lagoon defaults, replaced at runtime by applyPalette() */
-  --bg: #0a1f21;
-  --editor: #0c2528;
-  --panel: #0f2a2d;
-  --raised: #14363a;
-  --border: #1f4a4f;
-  --border-strong: #2b6a70;
-  --accent: #c8f25a;
+  /* Matte black, the same as applyPalette() sets */
+  --bg: #181818;
+  --editor: #1c1c1c;
+  --panel: #212121;
+  --raised: #2c2c2c;
+  --border: #343434;
+  --border-strong: #4a4a4a;
+  --accent: #60cdff;
   --danger: #ff8f8f;
 
   /* Fixed in every theme */
-  --text: #ddebe6;
-  --soft: #b9d2cc;
-  --muted: #9dbbb5;
+  --text: #ececec;
+  --soft: #cccccc;
+  --muted: #a3a3a3;
   --syn-keyword: #ff9ab3;
   --syn-type: #9fe3d6;
   --syn-function: #7cc4ff;
   --syn-string: #bfe59a;
   --syn-number: #ffd28a;
-  --syn-comment: #6f9a94;
+  --syn-comment: #86909a;
 
   --ui: 'Familjen Grotesk', 'Segoe UI', sans-serif;
   --mono: 'Spline Sans Mono', Consolas, monospace;

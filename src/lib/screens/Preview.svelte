@@ -290,7 +290,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #c8f25a;
+    background: #5fd07a;
   }
   section {
     min-width: 0;
@@ -469,17 +469,17 @@
     align-items: center;
     overflow: hidden;
     border-radius: 14px 14px 0 0;
-    background: #f4f7f2;
+    background: #f4f4f5;
   }
   /* Around a tablet or phone, so the edges of the screen are clear */
   .stage.device {
-    background: #c9d6d1;
+    background: #c9cacd;
   }
   .stage p {
     margin: 0;
     padding: 24px;
     font-size: 13px;
-    color: #3d5855;
+    color: #4b4f55;
     text-align: center;
   }
   .viewport {

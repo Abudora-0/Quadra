@@ -1,0 +1,35 @@
+{
+  "name": "Example",
+  "description": "A starting point: copy this folder, rename it and change what is inside.",
+  "snippets": {
+    "py": [
+      {
+        "prefix": "main",
+        "detail": "entry point",
+        "body": "def main():\n\t${}\n\n\nif __name__ == \"__main__\":\n\tmain()"
+      }
+    ],
+    "js": [
+      {
+        "prefix": "log",
+        "detail": "console.log",
+        "body": "console.log(${value})"
+      }
+    ]
+  },
+  "templates": [
+    {
+      "name": "Number game",
+      "files": {
+        "guess.py": "import random\n\nsecret = random.randint(1, 100)\nprint(\"Guess a number from 1 to 100\")\n\nwhile True:\n    guess = int(input())\n    if guess == secret:\n        print(\"You got it\")\n        break\n    print(\"Higher\" if guess < secret else \"Lower\")\n"
+      }
+    }
+  ],
+  "runners": [
+    {
+      "name": "Batch file",
+      "extensions": ["bat", "cmd"],
+      "run": ["cmd", "/c", ".\\{file}"]
+    }
+  ]
+}

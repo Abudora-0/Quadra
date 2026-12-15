@@ -32,8 +32,8 @@ export const preview = $state({
   logs: [] as Log[],
 })
 
-export const isPage = (path: string) => /\.(html?|php)$/i.test(path)
-export const isWebFile = (path: string) => /\.(html?|php|css|m?js|json|svg)$/i.test(path)
+export const isPage = (path: string) => /\.(html?|php|ejs)$/i.test(path)
+export const isWebFile = (path: string) => /\.(html?|php|ejs|css|m?js|json|svg)$/i.test(path)
 
 export const urlPath = (file: string) => `/${file.split('/').map(encodeURIComponent).join('/')}`
 
@@ -46,13 +46,13 @@ export function filePath(address: string) {
     return path
   }
   if (path && !path.endsWith('/')) return path
-  return ['index.html', 'index.htm', 'index.php'].map((name) => path + name).find((file) => findNode(file)) ?? ''
+  return ['index.html', 'index.htm', 'index.php', 'index.ejs'].map((name) => path + name).find((file) => findNode(file)) ?? ''
 }
 
 /** The page shown when the editor is not on one. */
 export function defaultPage() {
   const pages = allFiles().filter((file) => isPage(file.path))
-  const index = pages.find((file) => /^index\.(html?|php)$/i.test(file.path))
+  const index = pages.find((file) => /^index\.(html?|php|ejs)$/i.test(file.path))
   return (index ?? pages[0])?.path
 }
 

@@ -2,6 +2,7 @@
 import type { EditorState } from '@codemirror/state'
 import { api, type TreeNode } from './api'
 import { isDiagram } from './diagrams/catalog'
+import { breakpointLines } from './editor/breakpoints'
 import { createState } from './editor/setup'
 import { go, setLanguage } from './nav.svelte'
 import { addRecent, DEFAULT_ROOT, projectState, saveSettings, settings } from './settings.svelte'
@@ -131,17 +132,35 @@ export function showCursor(state: EditorState) {
   project.selected = !state.selection.main.empty
 }
 
+/** Every breakpoint in a file that is still there. */
+export function breakpointList() {
+  return Object.entries(projectState(project.root).breakpoints ?? {})
+    .filter(([file]) => findNode(file))
+    .flatMap(([file, lines]) => lines.map((line) => ({ file, line })))
+}
+
+function keepBreakpoints(path: string, lines: number[]) {
+  const state = projectState(project.root)
+  if ((state.breakpoints?.[path] ?? []).join() === lines.join()) return
+  state.breakpoints = { ...state.breakpoints, [path]: lines }
+  saveSettings()
+  // A running debugger hears of it, otherwise this does nothing
+  api.debugBreakpoints(project.root, breakpointList()).catch(report)
+}
+
 function newState(doc: Doc, text: string) {
+  const stops = projectState(project.root).breakpoints?.[doc.path]
   return createState(doc.path, text, (state, changed) => {
     doc.state = state
     showCursor(state)
+    keepBreakpoints(doc.path, breakpointLines(state))
     if (changed) {
       doc.dirty = true
       project.unsaved = true
       clearTimeout(doc.timer)
       doc.timer = setTimeout(() => save(doc), SAVE_DELAY_MS)
     }
-  })
+  }, stops)
 }
 
 export const isDatabase = (path: string) => /\.(db|sqlite3?)$/i.test(path)
@@ -248,6 +267,8 @@ export async function renameEntry(from: string, to: string) {
   const state = projectState(project.root)
   const renamed = (path: string) => (path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path)
   state.inputs = Object.fromEntries(Object.entries(state.inputs).map(([path, text]) => [renamed(path), text]))
+  state.namedInputs = Object.fromEntries(Object.entries(state.namedInputs ?? {}).map(([path, list]) => [renamed(path), list]))
+  state.breakpoints = Object.fromEntries(Object.entries(state.breakpoints ?? {}).map(([path, lines]) => [renamed(path), lines]))
   state.diagram &&= renamed(state.diagram)
   state.titles = Object.fromEntries(Object.entries(state.titles ?? {}).map(([path, text]) => [renamed(path), text]))
   settings.recent = settings.recent.map((item) =>

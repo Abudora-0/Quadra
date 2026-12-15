@@ -1,8 +1,10 @@
 /** Running the open file and collecting what it prints. */
-import { api, type RunEvent } from './api'
+import { api, type Pause, type RunEvent, type Step } from './api'
+import { runnerFor } from './extensions.svelte'
 import { detectInstalls, installPack, packReady, packs, packStatus, refreshPacks, useExisting } from './packs.svelte'
 import { findProblems, type Problem } from './problems'
-import { allFiles, flushAll, project, report } from './project.svelte'
+import { allFiles, breakpointList, flushAll, openFile, project, report } from './project.svelte'
+import { ask } from './ui/prompts.svelte'
 import { projectState } from './settings.svelte'
 import { languageFor, type Language } from './theme/themes'
 
@@ -25,6 +27,11 @@ export const run = $state({
   /** Set when Run needs a pack first, holds the file to run afterwards */
   waitingFor: null as string | null,
   problems: [] as Problem[],
+  /** The file is running, or about to, under the debugger */
+  debugging: false,
+  /** Where the debugger has stopped, and which call of the stack is shown */
+  paused: null as Pause | null,
+  frame: 0,
 })
 
 // Kept outside deep $state: it is replaced as a whole and can be large
@@ -71,7 +78,8 @@ function appendLine(kind: Kind, text: string) {
   append(kind, `${text}\n`)
 }
 
-export const canRun = (path: string | null): path is string => !!path && !!languageFor(path)?.packs.length
+export const canRun = (path: string | null): path is string =>
+  !!path && (!!languageFor(path)?.packs.length || !!runnerFor(path))
 
 export const missingPacks = (path: string) => languageFor(path)?.packs.filter((id) => !packReady(id)) ?? []
 
@@ -91,8 +99,30 @@ function commandFor(language: Language, name: string) {
   )
 }
 
-export async function start(path = project.active) {
+/** An extension's command, with its placeholders filled in as far as they make sense here */
+function extensionCommand(parts: string[], name: string) {
+  const stem = name.replace(/\.[^.]*$/, '')
+  return parts.join(' ').replaceAll('{file}', name).replaceAll('{stem}', stem).replaceAll('{build}', 'build')
+}
+
+/** Whether npm install should go first. Null when the user would rather not run at all. */
+async function wantsInstall(path: string) {
+  if (!/\.(js|mjs|cjs|ts)$/i.test(path)) return false
+  const missing = await api.missingPackages(project.root, path)
+  if (!missing.length) return false
+  const names = missing.length > 3 ? `${missing.slice(0, 3).join(', ')} and ${missing.length - 3} more` : missing.join(', ')
+  const yes = await ask({
+    title: 'Install packages first?',
+    text: `package.json lists ${names}, not installed yet. npm downloads them into this folder.`,
+    confirm: 'Install and run',
+  })
+  return yes || null
+}
+
+export async function start(path = project.active, debugging = false) {
   if (run.running || !canRun(path)) return
+  run.debugging = debugging
+  run.paused = null
   if (!packs.overview) await refreshPacks()
   if (missingPacks(path).length) {
     askForPacks(path)
@@ -101,7 +131,8 @@ export async function start(path = project.active) {
   run.running = true
   run.waitingFor = null
   run.problems = []
-  run.compiling = !/\.(py|js|mjs|cjs|php)$/i.test(path)
+  const runner = languageFor(path)?.packs.length ? undefined : runnerFor(path)
+  run.compiling = runner ? !!runner.compile.length : !/\.(py|js|mjs|cjs|php)$/i.test(path)
   errorText = ''
   script = path
   scriptRoot = project.root
@@ -110,13 +141,22 @@ export async function start(path = project.active) {
       run.running = run.compiling = false
       return
     }
+    const install = await wantsInstall(path)
+    if (install === null) {
+      run.running = run.compiling = false
+      return
+    }
+    // A failed install is a failed build, not the program's own exit
+    if (install) run.compiling = true
     let input = projectState(project.root).inputs[path] ?? ''
     if (input && !input.endsWith('\n')) input += '\n'
 
     clearOutput()
-    appendLine('command', `$ ${commandFor(languageFor(path)!, path.split('/').pop()!)}`)
+    const name = path.split('/').pop()!
+    const command = runner ? extensionCommand(runner.run, name) : commandFor(languageFor(path)!, name)
+    appendLine('command', `$ ${install ? 'npm install && ' : ''}${command}`)
     if (input) appendLine('note', 'Using the text from the Input tab')
-    await api.runFile(project.root, path, input, onEvent)
+    await api.runFile(project.root, path, input, install, debugging ? breakpointList() : null, onEvent)
   } catch (error) {
     run.running = run.compiling = false
     // The pack may have been removed outside Quadra
@@ -151,6 +191,13 @@ function onEvent(event: RunEvent) {
     else if (event.stream === 'err') errorText = (errorText + event.text).slice(-8000)
     return
   }
+  if (event.type === 'paused') {
+    run.paused = event
+    run.frame = 0
+    // A crash deep in a library may leave no line of the user's to show
+    if (event.frames.length) openFile(event.frames[0].file)
+    return
+  }
   if (event.type === 'started') {
     run.compiling = false
     errorText = ''
@@ -159,6 +206,7 @@ function onEvent(event: RunEvent) {
 
   const failedToBuild = run.compiling
   run.running = run.compiling = false
+  run.paused = null
   const seconds = (event.ms / 1000).toFixed(2)
   if (event.stopped) {
     appendLine('note', `Stopped after ${seconds} s`)
@@ -185,7 +233,7 @@ export async function installAndRun() {
   for (const id of missingPacks(path)) {
     if (!(await installPack(id))) return
   }
-  await start(path)
+  await start(path, run.debugging)
 }
 
 export async function useFoundAndRun() {
@@ -194,7 +242,13 @@ export async function useFoundAndRun() {
   for (const id of missingPacks(path).filter((id) => packs.found[id])) {
     if (!(await useExisting(id))) return
   }
-  await start(path)
+  await start(path, run.debugging)
+}
+
+export function step(kind: Step) {
+  if (!run.paused) return
+  run.paused = null
+  api.debugStep(kind).catch(report)
 }
 
 export const stop = () => api.stopRun()

@@ -20,7 +20,7 @@
   const code = colouredLines(file, getDoc(file)!.state.doc.toString())
   while (code.length > 1 && !code.at(-1)!.length) code.pop()
   const output = outputOf(file)
-  const theme = languageFor(file)?.theme ?? toolThemes.lagoon
+  const theme = languageFor(file)?.theme ?? toolThemes.home
 
   settings.sheet ??= { format: 'png', dark: false, output: true, numbers: true, header: true }
   settings.student ??= { course: '', name: '', regNo: '' }

@@ -1,8 +1,10 @@
 /** Starter files. Java needs the class named after the file, so each takes the name. */
+import { api } from '../api'
 import { createEntry, findNode, openFile, project, report } from '../project.svelte'
 import type { Language } from '../theme/themes'
 import { ask } from '../ui/prompts.svelte'
 import { parentOf, problemWith } from './actions'
+import { mern } from './mern'
 
 export const templateNames = ['Blank script', 'Class and main'] as const
 export type Template = (typeof templateNames)[number]
@@ -250,15 +252,15 @@ const website: Record<string, string> = {
     '  display: grid;',
     '  place-items: center;',
     '  font-family: "Segoe UI", sans-serif;',
-    '  background: #f4f7f2;',
-    '  color: #12302f;',
+    '  background: #f4f4f5;',
+    '  color: #1f2023;',
     '}',
     '',
     '.card {',
     '  width: min(380px, 90vw);',
     '  box-sizing: border-box;',
     '  padding: 28px;',
-    '  border: 1px solid #d4e2dc;',
+    '  border: 1px solid #e1e2e5;',
     '  border-radius: 20px;',
     '  background: #fff;',
     '}',
@@ -321,16 +323,34 @@ const website: Record<string, string> = {
   ),
 }
 
-/** A small page to start from, in its own folder if the project already has one. */
-export async function createWebsite() {
+/** Write a set of files and open the last one. `folder` is tried first, then folder2 and so on. */
+async function createFiles(files: Record<string, string>, folder: (n: number) => string) {
   if (!project.root) return
   try {
-    let folder = ''
-    const taken = () => Object.keys(website).some((name) => findNode(folder + name))
-    for (let n = 1; taken(); n++) folder = n === 1 ? 'website/' : `website${n}/`
-    for (const [name, text] of Object.entries(website)) await createEntry(folder + name, false, text)
-    await openFile(`${folder}index.html`)
+    let n = 1
+    while (Object.keys(files).some((name) => findNode(folder(n) + name))) n++
+    for (const [name, text] of Object.entries(files)) {
+      const path = folder(n) + name
+      // Hidden in the tree, so writing it must not open a tab
+      if (name.startsWith('.')) {
+        await api.createEntry(project.root, path, false)
+        await api.writeFile(project.root, path, { text, bom: false, crlf: false })
+      } else await createEntry(path, false, text)
+    }
+    await openFile(folder(n) + Object.keys(files).at(-1))
   } catch (error) {
     report(error)
   }
 }
+
+/** From an extension, in a folder named after it */
+export function createFromExtension(name: string, files: Record<string, string>) {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'template'
+  return createFiles(files, (n) => (n === 1 ? `${slug}/` : `${slug}${n}/`))
+}
+
+/** A small page to start from, in its own folder if the project already has one. */
+export const createWebsite = () => createFiles(website, (n) => ['', 'website/'][n - 1] ?? `website${n - 1}/`)
+
+/** Always in a folder of its own, as it brings a package.json */
+export const createMern = () => createFiles(mern, (n) => (n === 1 ? 'mern-app/' : `mern-app${n}/`))

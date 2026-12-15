@@ -4,8 +4,9 @@
   import { showType } from '../diagrams.svelte'
   import { practices } from '../data/practice'
   import TitleBar from '../frame/TitleBar.svelte'
+  import { extensionTemplates } from '../extensions.svelte'
   import { memory } from '../memory.svelte'
-  import { createWebsite, newFromTemplate, templateNames, templatesFor, type Template } from '../code/templates'
+  import { createFromExtension, createMern, createWebsite, newFromTemplate, templateNames, templatesFor, type Template } from '../code/templates'
   import { go, setLanguage, type Screen } from '../nav.svelte'
   import { packs, readableSize } from '../packs.svelte'
   import { initProject, openFile, openProject, project, report } from '../project.svelte'
@@ -13,40 +14,15 @@
   import { languageFor, languages } from '../theme/themes'
   import { showMenu } from '../ui/contextMenu.svelte'
   import Icon from '../ui/Icon.svelte'
+  import LanguageIcon from '../ui/LanguageIcon.svelte'
+  import Logo from '../ui/Logo.svelte'
 
-  const tiles: { screen: Screen; title: string; text: string; icon: string; color: string; round: boolean }[] = [
-    {
-      screen: 'code',
-      title: 'Code',
-      text: 'Python, C, C++, C#, Java, JavaScript, TypeScript, PHP',
-      icon: 'code',
-      color: '#C8F25A',
-      round: false,
-    },
-    {
-      screen: 'data',
-      title: 'Data',
-      text: 'SQLite, MySQL, MongoDB and SQL Server',
-      icon: 'database',
-      color: '#7CC4FF',
-      round: true,
-    },
-    {
-      screen: 'diagrams',
-      title: 'Diagrams',
-      text: 'Flowchart, UML class, sequence, ER, DFD, use case',
-      icon: 'diagram',
-      color: '#9FE3D6',
-      round: true,
-    },
-    {
-      screen: 'preview',
-      title: 'Live preview',
-      text: 'HTML, CSS, JavaScript and PHP pages as you type',
-      icon: 'window',
-      color: '#E4EEE9',
-      round: false,
-    },
+  /** In the order of the logo's tiles */
+  const tiles: { screen: Screen; title: string; text: string }[] = [
+    { screen: 'code', title: 'Code', text: 'Python, C, C++, C#, Java, JavaScript, TypeScript, PHP' },
+    { screen: 'data', title: 'Data', text: 'SQLite, MySQL, MongoDB and SQL Server' },
+    { screen: 'diagrams', title: 'Diagrams', text: 'Flowchart, UML class, sequence, ER, DFD, use case' },
+    { screen: 'preview', title: 'Live preview', text: 'HTML, CSS, JavaScript, PHP and EJS pages as you type' },
   ]
 
   function when(at: number) {
@@ -108,6 +84,19 @@
     await createWebsite()
   }
 
+  async function newMern() {
+    go('code')
+    await initProject()
+    setLanguage('JavaScript')
+    await createMern()
+  }
+
+  async function newFromExtension(name: string, files: Record<string, string>) {
+    go('code')
+    await initProject()
+    await createFromExtension(name, files)
+  }
+
   /** Ask which language, then make the file. */
   function pickLanguage(event: MouseEvent, template: Template) {
     showMenu(
@@ -129,6 +118,7 @@
 
 <TitleBar>
   {#snippet actions()}
+    <button class="packs-pill" onclick={() => go('git')}>Git</button>
     <button class="packs-pill" onclick={() => go('packs')}>Packs</button>
   {/snippet}
 </TitleBar>
@@ -139,11 +129,9 @@
       <h1>What are you working on?</h1>
       <p class="lead">Pick a tool, or jump back into a recent project.</p>
       <div class="tiles">
-        {#each tiles as tile}
+        {#each tiles as tile, i}
           <button class="tile" onclick={() => go(tile.screen)}>
-            <span class="badge" class:round={tile.round} style:background={tile.color}>
-              <Icon name={tile.icon} size={26} stroke={2} />
-            </span>
+            <Logo only={i} size={56} />
             <span>
               <span class="tile-title">{tile.title}</span>
               <span class="tile-text">{tile.text}</span>
@@ -158,7 +146,13 @@
         <div class="label">Recent</div>
         {#each settings.recent as item (item.root + item.path)}
           <button class="item" onclick={() => reopen(item)}>
-            <span class="dot" style:background={languageFor(item.path)?.dot ?? 'var(--muted)'}></span>
+            <span class="kind">
+              {#if languageFor(item.path)}
+                <LanguageIcon name={languageFor(item.path)!.name} size={18} />
+              {:else}
+                <Icon name="file" size={18} />
+              {/if}
+            </span>
             <span class="what">
               <span class="file">{item.path.split('/').pop()}</span>
               <span class="meta">{languageFor(item.path)?.name ?? 'File'}, {item.root.split(/[\\/]/).pop()}</span>
@@ -177,6 +171,10 @@
             <button onclick={(e) => pickLanguage(e, name)}>{name}</button>
           {/each}
           <button onclick={newWebsite}>Static website</button>
+          <button onclick={newMern}>MERN app</button>
+          {#each extensionTemplates() as template}
+            <button onclick={() => newFromExtension(template.name, template.files)}>{template.name}</button>
+          {/each}
           <button onclick={pickPractice}>SQL practice database</button>
           <button onclick={newErDiagram}>ER diagram</button>
         </div>
@@ -263,17 +261,6 @@
   .tile:active {
     transform: translateY(0);
   }
-  .badge {
-    width: 56px;
-    height: 56px;
-    border-radius: 18px;
-    display: grid;
-    place-items: center;
-    color: #0a1f21;
-  }
-  .badge.round {
-    border-radius: 50%;
-  }
   .tile-title {
     display: block;
     font-size: 24px;
@@ -330,11 +317,12 @@
   .item:first-of-type {
     margin-top: 8px;
   }
-  .dot {
-    width: 10px;
-    height: 10px;
+  .kind {
+    width: 20px;
     flex: none;
-    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
   }
   .what {
     flex: 1;
@@ -416,7 +404,7 @@
       height: 172px;
       padding: 18px;
     }
-    .badge {
+    .tile :global(svg) {
       width: 46px;
       height: 46px;
     }

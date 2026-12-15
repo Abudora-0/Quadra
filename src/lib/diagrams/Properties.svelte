@@ -224,10 +224,10 @@
     color: var(--bg);
   }
   .pk[aria-pressed='true'] {
-    background: #9fe3d6;
+    background: var(--accent);
   }
   .fk[aria-pressed='true'] {
-    background: #7cc4ff;
+    background: #60cdff;
   }
   .drop {
     width: 18px;

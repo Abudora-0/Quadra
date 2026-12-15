@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { TreeNode } from '../api'
   import { openFile, project, projectName, refresh } from '../project.svelte'
+  import LanguageIcon from '../ui/LanguageIcon.svelte'
   import { languageFor } from '../theme/themes'
   import Icon from '../ui/Icon.svelte'
   import { showMenu, type MenuItem } from '../ui/contextMenu.svelte'
@@ -67,8 +68,10 @@
     >
       {#if node.dir}
         <span class="chevron" class:open={!closed[node.path]}><Icon name="chevron" size={12} /></span>
+      {:else if languageFor(node.path) && !/\.css$/i.test(node.path)}
+        <LanguageIcon name={languageFor(node.path)!.name} size={13} />
       {:else}
-        <span class="dot" style:background={languageFor(node.path)?.dot ?? 'var(--muted)'}></span>
+        <span class="dot"></span>
       {/if}
       <span class="text">{node.name}</span>
     </button>
@@ -156,6 +159,7 @@
     flex: none;
     margin: 0 3px;
     border-radius: 50%;
+    background: var(--muted);
   }
   .chevron {
     width: 13px;

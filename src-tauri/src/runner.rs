@@ -3,9 +3,11 @@
 //! Each run gets a Windows job object. Stop ends the whole process tree, and
 //! because the job dies with its last handle, nothing survives if Quadra crashes.
 
+use crate::debug::{self, Breakpoint, Frame};
 use crate::languages::{self, Step};
+use crate::npm;
 use crate::packs;
-use crate::paths::{self, inside};
+use crate::paths::{self, inside, resolve_root};
 use serde::Serialize;
 use std::fs;
 use std::io::{Read, Write};
@@ -82,6 +84,8 @@ struct Running {
     /// Dropping the sender closes the program's input
     input: Option<Sender<String>>,
     stopped: Arc<AtomicBool>,
+    /// Steps and breakpoint changes, when debugging
+    debug: Option<Sender<String>>,
 }
 
 #[derive(Default)]
@@ -100,6 +104,8 @@ pub enum RunEvent {
     Output { stream: Stream, text: String },
     /// Compiling is over and the program itself has started
     Started,
+    /// The debugger stopped on a line
+    Paused { reason: String, message: String, frames: Vec<Frame> },
     Exit { code: Option<i32>, ms: u64, stopped: bool },
 }
 
@@ -116,6 +122,8 @@ pub fn run_file(
     root: String,
     path: String,
     input: String,
+    install: bool,
+    breakpoints: Option<Vec<Breakpoint>>,
     events: Channel<RunEvent>,
 ) -> Result<(), String> {
     let script = inside(&root, &path)?;
@@ -130,7 +138,19 @@ pub fn run_file(
     let build = paths::app_dir().join("data").join("build");
     let _ = fs::remove_dir_all(&build);
     fs::create_dir_all(&build).map_err(|error| format!("Could not prepare the build folder: {error}"))?;
-    let steps = languages::plan(&script, &build)?;
+    let mut steps = languages::plan(&script, &build, breakpoints.is_some())?;
+    let debugger = match &breakpoints {
+        Some(points) => {
+            let first = debug::breakpoint_message(&root, points)?;
+            let (session, commands) = debug::Session::new(&resolve_root(&root), first)?;
+            session.prepare(&mut steps.last_mut().ok_or(NOT_PREPARED)?.command)?;
+            Some((session, commands))
+        }
+        None => None,
+    };
+    if install {
+        steps.insert(0, npm::install_step(&script)?);
+    }
 
     // Typed while compiling is kept here until the program starts
     let (input_tx, input_rx) = mpsc::channel::<String>();
@@ -138,17 +158,30 @@ pub fn run_file(
         let _ = input_tx.send(input);
     }
     let stopped = Arc::new(AtomicBool::new(false));
+    let (session, commands) = debugger.unzip();
     *slot = Some(Running {
         job: Arc::new(Job::new().ok_or(NOT_PREPARED)?),
         pid: 0,
         input: Some(input_tx),
         stopped: stopped.clone(),
+        debug: commands,
     });
     drop(slot);
+
+    let done = Arc::new(AtomicBool::new(false));
+    let relay = session.map(|session| {
+        let (events, done) = (events.clone(), done.clone());
+        thread::spawn(move || session.serve(events, done))
+    });
 
     let slot = runner.0.clone();
     thread::spawn(move || {
         let (code, ms) = run_steps(steps, &slot, input_rx, &events);
+        done.store(true, Ordering::SeqCst);
+        // Whatever the debugger last said arrives before the exit
+        if let Some(relay) = relay {
+            let _ = relay.join();
+        }
         *slot.lock().unwrap() = None;
         let stopped = stopped.load(Ordering::SeqCst);
         let _ = events.send(RunEvent::Exit { code, ms, stopped });
@@ -353,6 +386,24 @@ pub fn end_input(runner: State<'_, Runner>) {
     if let Some(running) = runner.0.lock().unwrap().as_mut() {
         running.input = None;
     }
+}
+
+fn debug_send(runner: &Runner, message: String) {
+    if let Some(debug) = runner.0.lock().unwrap().as_ref().and_then(|running| running.debug.as_ref()) {
+        let _ = debug.send(message);
+    }
+}
+
+#[tauri::command]
+pub fn debug_step(runner: State<'_, Runner>, step: String) -> Result<(), String> {
+    debug_send(&runner, debug::step_message(&step)?);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn debug_breakpoints(runner: State<'_, Runner>, root: String, breakpoints: Vec<Breakpoint>) -> Result<(), String> {
+    debug_send(&runner, debug::breakpoint_message(&root, &breakpoints)?);
+    Ok(())
 }
 
 #[tauri::command]

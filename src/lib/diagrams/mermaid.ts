@@ -22,9 +22,19 @@ function allCells(model: any) {
   }
 }
 
-function flowNode(cell: any, id: string) {
+/** DFD and use case have no Mermaid kind of their own, so flowchart shapes stand for theirs */
+function flowNode(cell: any, id: string, type: DiagramType) {
   const style = styleOf(cell)
   const text = quoted(labelOf(cell) || ' ')
+  if (type === 'dfd') {
+    if (style.shape === 'ellipse') return `${id}((${text}))`
+    if (style.shape === 'partialRectangle') return `${id}[(${text})]`
+    return style.rounded === '1' ? `${id}(${text})` : `${id}[${text}]`
+  }
+  if (type === 'ucd') {
+    if (style.shape === 'umlActor') return `${id}{{${text}}}`
+    return style.shape === 'ellipse' ? `${id}([${text}])` : `${id}[${text}]`
+  }
   if (style.shape === 'rhombus') return `${id}{${text}}`
   if (style.shape?.startsWith('cylinder')) return `${id}[(${text})]`
   if (style.shape === 'parallelogram') return `${id}[/${text}/]`
@@ -34,29 +44,50 @@ function flowNode(cell: any, id: string) {
   return `${id}[${text}]`
 }
 
-function flowchart(model: any, direction: string) {
+/** Whether the middle of one box lies within another */
+function inside(cell: any, frame: any) {
+  const [a, b] = [cell.geometry, frame.geometry]
+  const x = a.x + a.width / 2
+  const y = a.y + a.height / 2
+  return x > b.x && x < b.x + b.width && y > b.y && y < b.y + b.height
+}
+
+const ARROWS: Partial<Record<string, string>> = {
+  line: '---',
+  dashed: '-.->',
+  uses: '---',
+  include: '-.->',
+  extend: '-.->',
+}
+
+function flowchart(model: any, direction: string, type: DiagramType) {
   const { vertices, edges } = allCells(model)
   const ids = new Map(vertices.map((cell, i) => [cell, `n${i + 1}`]))
   const lines = [`flowchart ${direction}`]
-  // A box holding other boxes is a subgraph
-  const isGroup = (cell: any) => childrenOf(cell).some((child) => child.vertex)
+  // A box holding other boxes is a subgraph. A use case system holds what lies on it.
+  const membersOf = (group: any) =>
+    styleOf(group).kind === 'system'
+      ? vertices.filter((cell) => cell !== group && (cell.parent === group || (cell.parent === group.parent && inside(cell, group))))
+      : childrenOf(group).filter((child) => ids.has(child))
+  const grouped = new Set(vertices.flatMap(membersOf))
   const write = (cell: any, indent: string) => {
-    if (!isGroup(cell)) {
-      lines.push(indent + flowNode(cell, ids.get(cell)!))
+    const members = membersOf(cell)
+    if (!members.length) {
+      lines.push(indent + flowNode(cell, ids.get(cell)!, type))
       return
     }
     lines.push(`${indent}subgraph ${ids.get(cell)}[${quoted(labelOf(cell) || ' ')}]`)
-    for (const child of childrenOf(cell)) if (ids.has(child)) write(child, `${indent}  `)
+    for (const member of members) write(member, `${indent}  `)
     lines.push(`${indent}end`)
   }
-  for (const cell of vertices) if (!ids.has(cell.parent)) write(cell, '  ')
+  for (const cell of vertices) if (!grouped.has(cell) && !ids.has(cell.parent)) write(cell, '  ')
   for (const edge of edges) {
     const from = ids.get(edge.source)
     const to = ids.get(edge.target)
     if (!from || !to) continue
-    const link = connectorOf(edge, 'flow').id
-    const arrow = link === 'line' ? '---' : link === 'dashed' ? '-.->' : '-->'
-    const label = labelOf(edge)
+    const link = connectorOf(edge, type).id
+    const arrow = ARROWS[link] ?? '-->'
+    const label = link === 'include' || link === 'extend' ? link : labelOf(edge)
     lines.push(`  ${from} ${arrow}${label ? `|${quoted(label)}|` : ''} ${to}`)
   }
   return lines.join('\n')
@@ -152,7 +183,7 @@ function sequence(model: any, height: (edge: any) => number) {
 }
 
 export function toMermaid(model: any, type: DiagramType, direction: string, height: (edge: any) => number) {
-  if (type === 'flow') return flowchart(model, direction)
+  if (type === 'flow' || type === 'dfd' || type === 'ucd') return flowchart(model, direction, type)
   if (type === 'er') return erDiagram(model)
   if (type === 'class') return classDiagram(model)
   if (type === 'seq') return sequence(model, height)
@@ -166,6 +197,8 @@ const openings: Partial<Record<DiagramType, { pattern: RegExp; example: string }
   er: { pattern: /^erDiagram\b/, example: 'erDiagram' },
   class: { pattern: /^classDiagram(-v2)?\b/, example: 'classDiagram' },
   seq: { pattern: /^sequenceDiagram\b/, example: 'sequenceDiagram' },
+  dfd: { pattern: /^(flowchart|graph)\b/, example: 'flowchart LR' },
+  ucd: { pattern: /^(flowchart|graph)\b/, example: 'flowchart LR' },
 }
 
 const THEMED = ['fillColor', 'strokeColor', 'fontColor', 'fontFamily', 'fontSize', 'swimlaneFillColor', 'labelBackgroundColor', 'lifelineColor']
@@ -217,7 +250,7 @@ function umlClass(lane: any): Box {
 }
 
 /** Which of our connectors an imported edge is, and whether its ends are the other way round */
-function importedLink(style: Record<string, string>, type: DiagramType): [id: string, swap: boolean] {
+function importedLink(style: Record<string, string>, type: DiagramType, label: string): [id: string, swap: boolean] {
   const start = style.startArrow ?? 'none'
   const end = style.endArrow ?? 'classic'
   const dashed = style.dashed === '1'
@@ -239,6 +272,12 @@ function importedLink(style: Record<string, string>, type: DiagramType): [id: st
     if (start !== 'none') return [dashed ? 'dependency' : 'directed', true]
     return ['association', false]
   }
+  if (type === 'dfd') return ['data', false]
+  if (type === 'ucd') {
+    if (end === 'none') return ['uses', false]
+    if (!dashed) return ['general', false]
+    return [/extend/i.test(label) ? 'extend' : 'include', false]
+  }
   if (end === 'none') return ['line', false]
   return [dashed ? 'dashed' : 'arrow', false]
 }
@@ -247,7 +286,7 @@ const KEPT = ['exitX', 'exitY', 'entryX', 'entryY', 'exitDx', 'exitDy', 'entryDx
 
 function relink(edge: any, type: DiagramType) {
   const style = styleOf(edge)
-  const [id, swap] = importedLink(style, type)
+  const [id, swap] = importedLink(style, type, labelOf(edge))
   const connector = findConnector(id)!
   const geometry = edge.geometry.clone()
   let kept = ''
@@ -261,7 +300,7 @@ function relink(edge: any, type: DiagramType) {
   }
   edge.geometry = geometry
   edge.style = connector.style + kept
-  edge.value = mxUtils.htmlEntities(labelOf(edge))
+  edge.value = mxUtils.htmlEntities(id === 'include' || id === 'extend' ? connector.label! : labelOf(edge))
 }
 
 /** Which of our flowchart shapes an imported node is */
@@ -273,6 +312,47 @@ function flowShape(style: Record<string, string>) {
   if (style.shape === 'ellipse') return 'junction'
   if (style.arcSize === '50') return 'terminator'
   return null
+}
+
+function dfdShape(style: Record<string, string>) {
+  if (style.shape === 'ellipse') return 'function'
+  if (style.shape?.startsWith('cylinder')) return 'store'
+  return style.rounded === '1' ? 'rounded' : 'external'
+}
+
+function useCaseShape(cell: any, style: Record<string, string>) {
+  if (childrenOf(cell).some((child) => child.vertex)) return 'system'
+  if (style.shape === 'hexagon') return 'person'
+  return style.shape === 'ellipse' || style.arcSize === '50' ? 'usecase' : 'remark'
+}
+
+/** Our shape for an imported node, at our size and where the converter centred it */
+function restyle(cell: any, id: string) {
+  const shape = findShape(id)!
+  cell.style = shape.style
+  if (id === 'system') return
+  const { x, y, width, height } = cell.geometry
+  cell.geometry = new mxGeometry(x + (width - shape.width) / 2, y + (height - shape.height) / 2, shape.width, shape.height)
+}
+
+const PAD = 20
+
+/** Our ovals are wider than the converter's, so a system box grows to hold them */
+function enclose(frame: any) {
+  const members = childrenOf(frame).filter((cell) => cell.vertex)
+  if (!members.length) return
+  const boxes = members.map((cell) => cell.geometry)
+  const left = Math.max(0, PAD - Math.min(...boxes.map((box) => box.x)))
+  const right = Math.max(...boxes.map((box) => box.x + box.width)) + PAD
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height)) + PAD
+  const { x, y, width, height } = frame.geometry
+  frame.geometry = new mxGeometry(x - left, y, left + Math.max(width, right), Math.max(height, bottom))
+  // Members are placed from the box's corner, so they stay put by moving the other way
+  for (const cell of members) {
+    const geometry = cell.geometry.clone()
+    geometry.x += left
+    cell.geometry = geometry
+  }
 }
 
 const GAP = 48
@@ -351,11 +431,14 @@ export function fromMermaid(code: string, type: DiagramType) {
       if (type === 'er' && style.shape === 'table') return asBox(cell, entity(cell))
       if (type === 'class' && style.shape === 'swimlane') return asBox(cell, umlClass(cell))
       const known = type === 'flow' ? flowShape(style) : null
-      cell.style = known ? findShape(known)!.style : themed(cell.style ?? '')
+      if (type === 'dfd') restyle(cell, dfdShape(style))
+      else if (type === 'ucd') restyle(cell, useCaseShape(cell, style))
+      else cell.style = known ? findShape(known)!.style : themed(cell.style ?? '')
       // Lifelines look like the ones dragged from the panel: one head, dashed line
       if (style.shape === 'umlLifeline') cell.style += ';lifelineMirror=0;lifelineDashed=1;'
     }
     childrenOf(cell).slice().forEach(visit)
+    if (cell.vertex && styleOf(cell).kind === 'system') enclose(cell)
   }
   // The converter skips what it cannot read, so broken code comes back as nothing
   if (statements.length && !childrenOf(model.getRoot().getChildAt(0)).some((cell) => cell.vertex)) {

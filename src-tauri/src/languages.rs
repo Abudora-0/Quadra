@@ -3,6 +3,7 @@
 //! Build output goes to data/build, never beside the user's files, so running
 //! grades.ts cannot overwrite a grades.js they wrote themselves.
 
+use crate::extensions;
 use crate::packs::{self, Tool};
 use crate::paths;
 use std::env;
@@ -41,11 +42,25 @@ input.pause = function () { this.unref?.(); return pause.call(this) }\n\
 input.resume = function () { this.ref?.(); return resume.call(this) }\n";
 
 /// The steps to run `script`. `build` is an empty folder for compiler output.
-pub fn plan(script: &Path, build: &Path) -> Result<Vec<Step>, String> {
+const DEBUG_PYTHON: &str = include_str!("debug_python.py");
+const DEBUG_NODE: &str = include_str!("debug_node.cjs");
+const DEBUG_GDB: &str = include_str!("debug_gdb.py");
+
+/// `debug` puts the language's debugger helper between Quadra and the program.
+pub fn plan(script: &Path, build: &Path, debug: bool) -> Result<Vec<Step>, String> {
     let folder = script.parent().ok_or("The file has no folder.")?;
     let name = script.file_name().ok_or("That is not a file.")?;
     let stem = script.file_stem().ok_or("That is not a file.")?.to_string_lossy().into_owned();
     let extension = script.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+
+    if debug && !matches!(extension.as_str(), "py" | "js" | "mjs" | "cjs" | "c" | "cpp" | "cc" | "cxx") {
+        return Err("Quadra can debug Python, JavaScript, C and C++.".into());
+    }
+    let helper = |name: &str, source: &str| {
+        let path = build.join(name);
+        fs::write(&path, source).map_err(|error| format!("Could not prepare the debugger: {error}"))?;
+        Ok::<_, String>(path)
+    };
 
     let run_in_folder = |program: &Path| {
         let mut command = Command::new(program);
@@ -64,6 +79,9 @@ pub fn plan(script: &Path, build: &Path) -> Result<Vec<Step>, String> {
                 command.arg("-s");
                 forget(&mut command, &["PYTHONHOME", "PYTHONPATH", "PYTHONSTARTUP"]);
             }
+            if debug {
+                command.arg(helper("quadra_debug.py", DEBUG_PYTHON)?);
+            }
             command.arg(name);
             vec![Step::new(command)]
         }
@@ -81,7 +99,24 @@ pub fn plan(script: &Path, build: &Path) -> Result<Vec<Step>, String> {
 
             let mut compile = run_in_folder(&compiler);
             compile.arg("-Wall").arg(name).arg(&stub).arg("-o").arg(&program);
-            let mut run = run_in_folder(&program);
+            let mut run = if debug {
+                compile.args(["-g", "-O0"]);
+                let gdb = gcc.exe.with_file_name("gdb.exe");
+                if !gdb.is_file() {
+                    return Err("This GCC came without gdb, so C and C++ cannot be debugged with it.".into());
+                }
+                let mut run = run_in_folder(&gdb);
+                run.args(["-q", "-batch", "-nx"]);
+                // The program shares gdb's output, so gdb's own messages go nowhere
+                for setting in ["logging file NUL", "logging redirect on", "logging enabled on"] {
+                    run.arg("-ex").arg(format!("set {setting}"));
+                }
+                run.arg("-x").arg(helper("quadra_debug_gdb.py", DEBUG_GDB)?).arg("--args").arg(&program);
+                forget(&mut run, &["PYTHONHOME", "PYTHONPATH"]);
+                run
+            } else {
+                run_in_folder(&program)
+            };
             for command in [&mut compile, &mut run] {
                 // The compiler's own DLLs, and the ones a compiled program needs
                 prepend_path(command, bin);
@@ -147,6 +182,9 @@ pub fn plan(script: &Path, build: &Path) -> Result<Vec<Step>, String> {
 
         "js" | "mjs" | "cjs" => {
             let mut command = node(folder, build)?;
+            if debug {
+                command.arg(helper("quadra_debug.cjs", DEBUG_NODE)?);
+            }
             command.current_dir(folder).arg(name);
             vec![Step::new(command)]
         }
@@ -192,7 +230,27 @@ pub fn plan(script: &Path, build: &Path) -> Result<Vec<Step>, String> {
             vec![Step::new(command)]
         }
 
-        _ => return Err("Quadra cannot run this kind of file.".into()),
+        // Another kind of file may have an extension that knows how to run it
+        other => {
+            let runner = extensions::runner_for(other).ok_or("Quadra cannot run this kind of file.")?;
+            let fill = |part: &String| {
+                part.replace("{file}", &name.to_string_lossy())
+                    .replace("{stem}", &stem)
+                    .replace("{build}", &build.to_string_lossy())
+            };
+            let step = |parts: &[String]| {
+                let (program, args) = parts.split_first().ok_or("The extension has an empty command.")?;
+                let mut command = run_in_folder(Path::new(&fill(program)));
+                command.args(args.iter().map(fill));
+                Ok::<_, String>(Step::new(command))
+            };
+            let mut steps = Vec::new();
+            if !runner.compile.is_empty() {
+                steps.push(step(&runner.compile)?);
+            }
+            steps.push(step(&runner.run)?);
+            steps
+        }
     })
 }
 
@@ -228,7 +286,7 @@ fn forget(command: &mut Command, names: &[&str]) {
     }
 }
 
-fn prepend_path(command: &mut Command, folder: &Path) {
+pub fn prepend_path(command: &mut Command, folder: &Path) {
     let mut path = OsString::from(folder);
     path.push(";");
     path.push(env::var_os("PATH").unwrap_or_default());

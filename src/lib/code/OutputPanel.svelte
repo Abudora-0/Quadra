@@ -1,8 +1,10 @@
 <script lang="ts">
+  import Icon from '../ui/Icon.svelte'
   import { cancelInstall, megabytes, packInfo, packs, packStatus } from '../packs.svelte'
   import { openFile, project } from '../project.svelte'
   import { clearOutput, endInput, installAndRun, missingPacks, output, useFoundAndRun, outputText, run, send } from '../run.svelte'
   import { projectState, saveSettings } from '../settings.svelte'
+  import { ask } from '../ui/prompts.svelte'
 
   let { onexport }: { onexport: () => void } = $props()
 
@@ -16,6 +18,7 @@
 
   const segments = $derived(output())
   const saved = $derived(project.active ? (projectState(project.root).inputs[project.active] ?? '') : '')
+  const named = $derived(project.active ? (projectState(project.root).namedInputs?.[project.active] ?? []) : [])
   const progress = $derived(packs.progress)
   const missing = $derived(run.waitingFor ? missingPacks(run.waitingFor) : [])
   const installing = $derived(packs.installing ? packInfo[packs.installing].name : null)
@@ -69,13 +72,37 @@
     saveSettings()
   }
 
+  function setNamed(file: string, list: { name: string; text: string }[]) {
+    const state = projectState(project.root)
+    state.namedInputs = { ...state.namedInputs, [file]: list }
+    saveSettings()
+  }
+
+  function keepInput() {
+    const file = project.active
+    if (!file) return
+    const text = saved
+    ask({
+      title: 'Save this input',
+      text: 'Give it a name to switch back to it later. A name already used is replaced.',
+      value: `Input ${named.length + 1}`,
+      confirm: 'Save',
+      submit: async (value) => {
+        const name = value.trim()
+        if (!name) return 'Type a name.'
+        const at = named.findIndex((item) => item.name === name)
+        setNamed(file, at < 0 ? [...named, { name, text }] : named.map((item, i) => (i === at ? { name, text } : item)))
+      },
+    })
+  }
+
   async function copy() {
     await navigator.clipboard.writeText(outputText())
     copied = true
     setTimeout(() => (copied = false), 1200)
   }
   // A web page is shown in the live preview, not run
-  const webPage = $derived(/\.(html?|css)$/i.test(project.active ?? ''))
+  const webPage = $derived(/\.(html?|ejs|css)$/i.test(project.active ?? ''))
 </script>
 
 <section aria-label="Output">
@@ -169,6 +196,21 @@
   {:else if tab === 'input'}
     <div class="console">
       {#if project.active}
+        <div class="inputs">
+          {#each named as item (item.name)}
+            <span class="kept" class:current={item.text === saved}>
+              <button aria-pressed={item.text === saved} onclick={() => saveInput(item.text)}>{item.name}</button>
+              <button
+                aria-label="Delete {item.name}"
+                title="Delete"
+                onclick={() => setNamed(project.active!, named.filter((other) => other.name !== item.name))}
+              >
+                <Icon name="close" size={10} />
+              </button>
+            </span>
+          {/each}
+          <button class="keep" disabled={!saved} onclick={keepInput}>Save input as</button>
+        </div>
         <textarea
           aria-label="Input for the program"
           placeholder={'Text typed into the program when it starts, one line for each input().\nIt is saved with this file.'}
@@ -308,6 +350,48 @@
     margin: 0;
     font-family: var(--ui);
     color: var(--muted);
+  }
+  .inputs {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+    font-family: var(--ui);
+    font-size: 12px;
+  }
+  .kept,
+  .keep {
+    height: 24px;
+    border-radius: 7px;
+    border: 1px solid var(--border-strong);
+    background: transparent;
+  }
+  .kept {
+    display: flex;
+    overflow: hidden;
+  }
+  .kept.current {
+    border-color: var(--accent);
+  }
+  .kept button {
+    display: grid;
+    place-items: center;
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+  }
+  .kept button + button {
+    padding: 0 6px;
+    color: var(--muted);
+  }
+  .kept button:hover,
+  .keep:hover:enabled {
+    background: var(--raised);
+  }
+  .keep {
+    padding: 0 10px;
+    color: var(--soft);
   }
   textarea {
     flex: 1;

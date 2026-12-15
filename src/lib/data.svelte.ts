@@ -27,6 +27,7 @@ import {
 } from './project.svelte'
 import { projectState, saveSettings, settings } from './settings.svelte'
 import { ask } from './ui/prompts.svelte'
+import { completeFrom } from './editor/complete'
 
 export const data = $state({
   /** Server databases, which only the server knows */
@@ -47,6 +48,8 @@ export const data = $state({
   connected: false,
   version: '',
 })
+
+completeFrom(() => data)
 
 /** The SQL Server sign in dialog */
 export const login = $state({ open: false })

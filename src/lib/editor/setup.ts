@@ -3,7 +3,6 @@ import {
   autocompletion,
   closeBrackets,
   closeBracketsKeymap,
-  completeAnyWord,
   completionKeymap,
 } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
@@ -38,44 +37,45 @@ import {
   lineNumbers,
 } from '@codemirror/view'
 import { highlightTree, tagHighlighter, tags as t } from '@lezer/highlight'
+import { extensionSnippets, cHelp, cppHelp, csharpHelp, javaHelp, javascriptHelp, mongoHelp, phpHelp, pythonHelp, sqlHelp, words } from './complete'
+import { breakpoints, canDebug } from './breakpoints'
 import { snippets } from './snippets'
-
-const words = EditorState.languageData.of(() => [{ autocomplete: completeAnyWord }])
 
 function language(path: string): Extension[] {
   switch (path.split('.').pop()?.toLowerCase()) {
     case 'py':
-      return [python()]
+      return [python(), pythonHelp]
     case 'c':
     case 'h':
-      return [cpp(), snippets('c'), words]
+      return [cpp(), snippets('c'), cHelp]
     case 'cpp':
     case 'cc':
     case 'cxx':
     case 'hpp':
-      return [cpp(), snippets('cpp'), words]
+      return [cpp(), snippets('cpp'), cppHelp]
     case 'cs':
-      return [StreamLanguage.define(csharp), snippets('cs'), words]
+      return [StreamLanguage.define(csharp), snippets('cs'), csharpHelp]
     case 'java':
-      return [java(), snippets('java'), words]
+      return [java(), snippets('java'), javaHelp]
     case 'js':
     case 'mjs':
     case 'cjs':
-      return [javascript()]
+      return [javascript(), javascriptHelp(), words]
     case 'ts':
-      return [javascript({ typescript: true })]
+      return [javascript({ typescript: true }), javascriptHelp(), words]
     case 'php':
-      return [php(), snippets('php'), words]
+      return [php(), snippets('php'), phpHelp]
     case 'html':
     case 'htm':
-      return [html()]
+    case 'ejs':
+      return [html(), javascriptHelp()]
     case 'css':
       return [css()]
     case 'sql':
-      return [sql()]
+      return [sql(), sqlHelp, words]
     // MongoDB shell scripts are JavaScript
     case 'mongodb':
-      return [javascript(), words]
+      return [javascript(), javascriptHelp(), mongoHelp, words]
     default:
       return [words]
   }
@@ -141,6 +141,17 @@ const theme = EditorView.theme(
       backgroundColor: 'color-mix(in srgb, var(--raised) 60%, transparent)',
     },
     '.cm-cursor': { borderLeft: '2px solid var(--accent)' },
+    '.cm-breakpoints': { minWidth: '20px', cursor: 'pointer' },
+    '.cm-breakpoints .cm-gutterElement': { display: 'grid', placeItems: 'center', paddingLeft: '6px' },
+    '.cm-breakpoints .cm-gutterElement:hover:empty::after': {
+      content: '""',
+      width: '9px',
+      height: '9px',
+      borderRadius: '50%',
+      backgroundColor: 'color-mix(in srgb, var(--danger) 45%, transparent)',
+    },
+    '.cm-breakpoint': { width: '11px', height: '11px', borderRadius: '50%', backgroundColor: 'var(--danger)' },
+    '.cm-line.cm-stopped': { backgroundColor: 'color-mix(in srgb, #f5b93a 24%, transparent)' },
     '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': {
       backgroundColor: 'color-mix(in srgb, var(--accent) 24%, transparent)',
     },
@@ -208,17 +219,20 @@ const theme = EditorView.theme(
 )
 
 /** Spaces per indent in this kind of file */
-export const tabSize = (path: string) => (/\.(js|mjs|cjs|ts|html|htm|css)$/i.test(path) ? 2 : 4)
+export const tabSize = (path: string) => (/\.(js|mjs|cjs|ts|html|htm|ejs|css)$/i.test(path) ? 2 : 4)
 
 export function createState(
   path: string,
   text: string,
   onUpdate: (state: EditorState, changed: boolean) => void,
+  stops: number[] = [],
 ): EditorState {
   const spaces = tabSize(path)
   return EditorState.create({
     doc: text,
     extensions: [
+      // Left of the line numbers, where other editors have it
+      canDebug(path) ? breakpoints(stops) : [],
       lineNumbers(),
       highlightActiveLineGutter(),
       highlightSpecialChars(),
@@ -255,6 +269,7 @@ export function createState(
         indentWithTab,
       ]),
       language(path),
+      extensionSnippets(path.split('.').pop()!.toLowerCase()),
       syntaxHighlighting(highlight),
       theme,
       EditorView.contentAttributes.of({
@@ -263,7 +278,8 @@ export function createState(
         spellcheck: 'false',
       }),
       EditorView.updateListener.of((update) => {
-        if (update.docChanged || update.selectionSet) onUpdate(update.state, update.docChanged)
+        // Every transaction, so the kept state never falls behind the one on screen
+        if (update.transactions.length) onUpdate(update.state, update.docChanged)
       }),
     ],
   })

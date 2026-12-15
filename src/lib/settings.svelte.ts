@@ -7,6 +7,10 @@ export interface ProjectState {
   active: string | null
   /** Saved program input, by file */
   inputs: Record<string, string>
+  /** Inputs kept under a name, to switch between, by file */
+  namedInputs?: Record<string, { name: string; text: string }[]>
+  /** Lines the debugger pauses on, by file */
+  breakpoints?: Record<string, number[]>
   /** The SQLite file the Data screen has open */
   database?: string
   /** The file the Diagrams screen has open */

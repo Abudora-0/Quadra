@@ -7,8 +7,8 @@ export const diagramTypes: { id: DiagramType; name: string; ext: string; file: s
   { id: 'class', name: 'Class', ext: 'uml', file: 'classes', mermaid: true },
   { id: 'seq', name: 'Sequence', ext: 'seq', file: 'sequence', mermaid: true },
   { id: 'er', name: 'ER', ext: 'erd', file: 'diagram', mermaid: true },
-  { id: 'dfd', name: 'DFD', ext: 'dfd', file: 'dataflow', mermaid: false },
-  { id: 'ucd', name: 'Use case', ext: 'ucd', file: 'usecases', mermaid: false },
+  { id: 'dfd', name: 'DFD', ext: 'dfd', file: 'dataflow', mermaid: true },
+  { id: 'ucd', name: 'Use case', ext: 'ucd', file: 'usecases', mermaid: true },
 ]
 
 export const isDiagram = (path: string) => /\.(flow|uml|seq|erd|dfd|ucd)$/i.test(path)
@@ -222,7 +222,7 @@ export interface CanvasState {
   grid: boolean
   shapes: number
   links: number
-  /** Mermaid for what is on the canvas, null when the type has none */
+  /** Mermaid or PlantUML for what is on the canvas, null when the type has none */
   code: string | null
 }
 
@@ -251,8 +251,10 @@ export interface Canvas {
   align(how: Align): void
   toggleGrid(): void
   zoom(how: 'in' | 'out' | 'fit' | 'actual'): void
-  /** Draws what the Mermaid text describes, or throws saying what is wrong */
-  fromMermaid(code: string): void
+  /** Draws what the Mermaid or PlantUML text describes, or throws saying what is wrong */
+  fromCode(code: string): void
+  /** Rewrites the code in PlantUML or back in Mermaid */
+  useLanguage(plant: boolean): void
   /** Draws boxes and the links between them, laid out by who points to whom */
   build(boxes: Box[], links: { from: string; to: string; connector: string; label: string }[]): void
   image(format: ExportFormat, light: boolean): Promise<Uint8Array>

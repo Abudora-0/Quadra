@@ -1,7 +1,9 @@
 <script lang="ts">
   import { EditorView } from '@codemirror/view'
   import { onMount, untrack } from 'svelte'
+  import { setStopped } from '../editor/breakpoints'
   import { getDoc, project, showCursor, type Doc } from '../project.svelte'
+  import { run } from '../run.svelte'
 
   let host: HTMLDivElement
   let view = $state.raw<EditorView>()
@@ -25,13 +27,28 @@
     shown = doc
     view.setState(doc.state)
     showCursor(doc.state)
-    // Jumping to a line decides the scroll position itself
-    if (untrack(() => project.jumpTo) === null) {
+    // Jumping to a line, or the debugger's stop, decides the scroll position itself
+    if (untrack(() => project.jumpTo === null && run.paused?.frames[run.frame]?.file !== doc.path)) {
       requestAnimationFrame(() => {
         if (view) view.scrollDOM.scrollTop = doc.scroll
       })
     }
     view.focus()
+  })
+
+  // Mark the line the debugger is on, in whichever file that is
+  $effect(() => {
+    const frame = run.paused?.frames[run.frame]
+    const path = project.active
+    project.version
+    if (!view || !path) return
+    const editor = view
+    untrack(() => {
+      const { doc } = editor.state
+      const line = frame?.file === path && frame.line <= doc.lines ? frame.line : null
+      const scroll = line ? [EditorView.scrollIntoView(doc.line(line).from, { y: 'center' })] : []
+      editor.dispatch({ effects: [setStopped.of(line), ...scroll] })
+    })
   })
 
   $effect(() => {

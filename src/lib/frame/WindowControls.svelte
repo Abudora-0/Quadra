@@ -1,19 +1,40 @@
 <script lang="ts">
-  import { isTauri } from '@tauri-apps/api/core'
+  import { invoke, isTauri } from '@tauri-apps/api/core'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { onMount } from 'svelte'
 
   const appWindow = isTauri() ? getCurrentWindow() : null
   let maximized = $state(false)
+  let maximize = $state<HTMLButtonElement>()
+  // The invisible window that offers snap layouts takes the mouse, so it reports the hover
+  let overMaximize = $state(false)
+
+  function placeSnapButton() {
+    if (!appWindow || !maximize) return
+    const box = maximize.getBoundingClientRect()
+    const pixels = (value: number) => Math.round(value * devicePixelRatio)
+    invoke('place_maximize_button', {
+      x: pixels(box.x),
+      y: pixels(box.y),
+      width: pixels(box.width),
+      height: pixels(box.height),
+    }).catch(console.error)
+  }
 
   onMount(() => {
     if (!appWindow) return
     const sync = async () => (maximized = await appWindow.isMaximized())
     sync()
-    const unlisten = appWindow.onResized(sync)
-    return () => unlisten.then((stop) => stop())
+    placeSnapButton()
+    const listening = [
+      appWindow.onResized(sync),
+      appWindow.listen<boolean>('maximize-hover', (event) => (overMaximize = event.payload)),
+    ]
+    return () => listening.forEach((unlisten) => unlisten.then((stop) => stop()))
   })
 </script>
+
+<svelte:window onresize={placeSnapButton} />
 
 <!-- Same sizes and glyphs as the Windows caption buttons, drawn to match the theme -->
 <div class="controls">
@@ -21,6 +42,8 @@
     <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5.5h10" /></svg>
   </button>
   <button
+    bind:this={maximize}
+    class:hover={overMaximize}
     aria-label={maximized ? 'Restore' : 'Maximize'}
     title={maximized ? 'Restore' : 'Maximize'}
     tabindex="-1"
@@ -55,7 +78,8 @@
     place-items: center;
     transition: background-color 0.1s;
   }
-  button:hover {
+  button:hover,
+  button.hover {
     background: var(--raised);
   }
   .close:hover {

@@ -202,7 +202,6 @@
 <svelte:window onkeydown={keys} />
 
 <ToolFrame
-  logoAccent="#9FE3D6"
   statusLeft={diagrams.error || (diagrams.path ? `${diagrams.path}, autosaved` : 'Saved once you add something')}
   statusCenter={counts}
 >
@@ -218,7 +217,7 @@
       <button
         aria-pressed={coding}
         disabled={!info.mermaid}
-        title={info.mermaid ? 'Edit as Mermaid code' : `Mermaid has no ${info.name} diagrams`}
+        title={info.mermaid ? 'Edit as code' : `${info.name} diagrams have no code form`}
         onclick={() => (mode = 'code')}>Code</button>
     </div>
     <ExportButton {canvas} disabled={!view?.shapes} bind:open={exporting} />
@@ -228,7 +227,12 @@
     {#if coding}
       {#if view && view.code !== null}
         {#key diagrams.version}
-          <CodePanel code={view.code} apply={(text) => canvas!.fromMermaid(text)} />
+          <CodePanel
+            type={diagrams.type}
+            code={view.code}
+            apply={(text) => canvas!.fromCode(text)}
+            onlanguage={(plant) => canvas!.useLanguage(plant)}
+          />
         {/key}
       {/if}
     {:else}
@@ -390,7 +394,7 @@
     font-size: 13px;
   }
   .modes button[aria-pressed='true'] {
-    background: #9fe3d6;
+    background: var(--accent);
     color: var(--bg);
     font-weight: 700;
   }

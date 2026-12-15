@@ -2,9 +2,24 @@
   import { EditorView } from '@codemirror/view'
   import { onMount } from 'svelte'
   import { createState } from '../editor/setup'
+  import type { DiagramType } from './catalog'
+  import { isPlantUml, PLANTUML_TYPES } from './plantuml'
 
   /** `apply` draws the text, and throws when it is not valid yet */
-  let { code, apply }: { code: string; apply: (text: string) => void } = $props()
+  let {
+    type,
+    code,
+    apply,
+    onlanguage,
+  }: { type: DiagramType; code: string; apply: (text: string) => void; onlanguage: (plant: boolean) => void } = $props()
+
+  const plant = $derived(isPlantUml(code))
+
+  function choose(next: boolean) {
+    // What is still being typed is drawn first, so it is not lost
+    if (timer) run()
+    if (!error && next !== plant) onlanguage(next)
+  }
 
   const APPLY_DELAY_MS = 500
 
@@ -55,7 +70,14 @@
 </script>
 
 <div class="head">
-  <span class="label">Mermaid code</span>
+  {#if PLANTUML_TYPES.includes(type)}
+    <div class="languages" role="group" aria-label="Code language">
+      <button aria-pressed={!plant} onclick={() => choose(false)}>Mermaid</button>
+      <button aria-pressed={plant} onclick={() => choose(true)}>PlantUML</button>
+    </div>
+  {:else}
+    <span class="label">Mermaid code</span>
+  {/if}
   <span>Updates as you type</span>
 </div>
 <!-- Leaving the editor draws what was typed at once -->
@@ -75,6 +97,25 @@
     border-bottom: 1px solid var(--border);
     font-size: 12px;
     color: var(--muted);
+  }
+  .languages {
+    display: flex;
+    gap: 2px;
+    margin-left: -6px;
+  }
+  .languages button {
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    font-size: 12px;
+    color: var(--soft);
+  }
+  .languages button[aria-pressed='true'] {
+    background: var(--raised);
+    color: var(--text);
+    font-weight: 600;
   }
   .editor {
     flex: 1;

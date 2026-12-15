@@ -1,10 +1,23 @@
 <script lang="ts">
-  let { size = 26, first = '#C8F25A' }: { size?: number; first?: string } = $props()
+  import { GAP, RADIUS, SIDE, STROKE, tiles, type Tile } from './mark'
+
+  /** `only` draws a single tool's tile, as on the Home screen */
+  let { size = 28, only }: { size?: number; only?: number } = $props()
+
+  const step = SIDE + GAP
+  const shown = $derived(only === undefined ? tiles : [tiles[only]])
+  const width = $derived(only === undefined ? step + SIDE : SIDE)
+  const path = (tile: Tile) => tile.lines.map((line) => `M${line.join('L')}`).join('')
 </script>
 
-<svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-  <rect x="1" y="1" width="12" height="12" rx="4" fill={first} />
-  <circle cx="21" cy="7" r="6" fill="#7CC4FF" />
-  <circle cx="7" cy="21" r="6" fill="#9FE3D6" />
-  <rect x="15" y="15" width="12" height="12" rx="4" fill="#E4EEE9" />
+<svg width={size} height={size} viewBox="0 0 {width} {width}" aria-hidden="true">
+  {#each shown as tile, i}
+    <g transform="translate({(i % 2) * step} {Math.floor(i / 2) * step})">
+      <rect width={SIDE} height={SIDE} rx={RADIUS} fill={tile.colour} />
+      <path d={path(tile)} fill="none" stroke="#fff" stroke-width={STROKE} stroke-linecap="round" stroke-linejoin="round" />
+      {#each tile.boxes ?? [] as [x, y, width, height]}
+        <rect {x} {y} {width} {height} rx="0.7" fill="#fff" />
+      {/each}
+    </g>
+  {/each}
 </svg>

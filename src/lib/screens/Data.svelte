@@ -126,7 +126,6 @@
 <svelte:window onkeydowncapture={shortcuts} />
 
 <ToolFrame
-  logoAccent="#5CC8E0"
   statusLeft={about}
   statusCenter={editing ? `Ln ${project.cursor.line}, Col ${project.cursor.column}` : ''}
 >
