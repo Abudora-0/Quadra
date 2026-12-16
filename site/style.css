@@ -56,7 +56,7 @@ main > section { width: min(1200px, 100% - 40px); margin: 0 auto; padding-top: 1
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; text-decoration: none; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-weight: 500; font-size: 20px; letter-spacing: -0.02em; text-decoration: none; }
 .titlebar nav { display: flex; gap: 4px; margin: 0 auto; }
 .titlebar nav a, .github { padding: 6px 14px; border-radius: 9px; border: 1px solid transparent; text-decoration: none; font-weight: 500; font-size: 15px; }
 .titlebar nav a:hover, .github:hover { background: var(--raised); border-color: var(--strong); }
@@ -155,7 +155,9 @@ main > .hero { padding-top: 72px; }
 .pair p { margin: 10px 0 22px; color: var(--muted); }
 .pair article { display: flex; flex-direction: column; }
 .pair img { margin-top: auto; border: 1px solid var(--strong); border-radius: 12px; }
-.aside { max-width: 70ch; margin-top: 32px; color: var(--muted); }
+.light { display: grid; grid-template-columns: 1fr 1.5fr; gap: 40px; align-items: center; margin-top: 64px; }
+.light p { margin: 10px 0 0; color: var(--muted); }
+.light img { border: 1px solid var(--strong); border-radius: 12px; }
 
 /* Export: a real sheet of paper on the dark desk */
 .export { display: grid; grid-template-columns: 1fr minmax(0, 1.15fr); gap: 56px; align-items: center; }
@@ -221,7 +223,7 @@ main > .hero { padding-top: 72px; }
 .folder pre { font: 14px/1.9 var(--mono); }
 .warn { max-width: 80ch; margin-top: 22px; color: var(--muted); font-size: 15px; }
 
-/* Footer: the logo at full width, each tile a link */
+/* Footer: the four tool icons, each a link */
 footer { margin-top: 140px; border-top: 1px solid var(--border); }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 40px; width: min(460px, 100% - 40px); margin: 72px auto 0; }
 .tiles a { display: flex; flex-direction: column; align-items: center; text-align: center; text-decoration: none; }
@@ -229,7 +231,7 @@ footer { margin-top: 140px; border-top: 1px solid var(--border); }
 .tiles a:hover svg { scale: 1.04; }
 .tiles strong { font-size: 22px; line-height: 1.2; }
 .tiles span { color: var(--muted); font-size: 14px; }
-.wordmark { margin-top: 24px; overflow: hidden; text-align: center; font-weight: 700; font-size: 25vw; line-height: 0.8; letter-spacing: -0.04em; color: var(--raised); height: 0.66em; }
+.wordmark { margin-top: 24px; overflow: hidden; text-align: center; font-family: var(--mono); font-weight: 500; font-size: 23vw; line-height: 0.9; letter-spacing: -0.06em; color: var(--raised); height: 0.78em; }
 footer .status { flex-wrap: wrap; }
 
 @media (max-width: 900px) {
@@ -237,7 +239,7 @@ footer .status { flex-wrap: wrap; }
   .github { margin-left: auto; }
   main > section { padding-top: 90px; }
   main > .hero { padding-top: 40px; }
-  .intro, .export, .size, .split, .choices, .pair { grid-template-columns: minmax(0, 1fr); }
+  .intro, .export, .size, .split, .choices, .pair, .light { grid-template-columns: minmax(0, 1fr); }
   .intro { gap: 20px; }
   .bar { flex-wrap: wrap; }
   .chips { flex-wrap: wrap; width: 100%; }
