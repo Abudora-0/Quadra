@@ -6,6 +6,7 @@
   import Icon from '../ui/Icon.svelte'
   import { showMenu, type MenuItem } from '../ui/contextMenu.svelte'
   import { chooseFolder, newEntry, parentOf, remove, rename } from './actions'
+  import { openFinder } from './finder.svelte'
 
   let closed = $state<Record<string, boolean>>({})
 
@@ -45,6 +46,9 @@
     <div class="label">Project</div>
     <div class="name" title={project.root}>{projectName()}</div>
   </div>
+  <button aria-label="Search in files" title="Search in files (Ctrl+Shift+F)" onclick={() => openFinder('search')}>
+    <Icon name="search" size={18} />
+  </button>
   <button aria-label="New file" title="New file (Ctrl+N)" onclick={newInCurrentFolder}>
     <Icon name="newFile" size={18} />
   </button>

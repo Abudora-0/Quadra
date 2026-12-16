@@ -2,7 +2,7 @@
 import { RangeSet, StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state'
 import { Decoration, EditorView, gutter, GutterMarker, keymap, type DecorationSet } from '@codemirror/view'
 
-export const canDebug = (path: string | null) => !!path && /\.(py|js|mjs|cjs|c|cpp|cc|cxx)$/i.test(path)
+export const canDebug = (path: string | null) => !!path && /\.(py|js|mjs|cjs|ts|c|cpp|cc|cxx)$/i.test(path)
 
 const toggle = StateEffect.define<number>()
 export const setStopped = StateEffect.define<number | null>()

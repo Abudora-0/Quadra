@@ -23,18 +23,19 @@ import { connectorOf, labelOf, styleOf } from './cells'
 import { exportImage } from './image'
 import { directionOf, fromMermaid, toMermaid } from './mermaid'
 import { fromPlantUml, isPlantUml, PLANTUML_TYPES, toPlantUml } from './plantuml'
-import { dark } from './theme'
+import { dark, screen } from './theme'
 import { applyTheme, decorate } from './setup'
 
 behaveLikeNativeApp()
-decorate()
+document.documentElement.dataset.theme = screen === dark ? 'dark' : 'light'
+decorate(screen)
 
 const GRID = 12
 const container = document.getElementById('canvas')!
 mxEvent.disableContextMenu(container)
 
 const graph = new Graph(container)
-applyTheme(graph, dark)
+applyTheme(graph, screen)
 graph.useScrollbarsForPanning = false
 graph.setPanning(false)
 graph.setConnectable(true)
@@ -54,6 +55,17 @@ let type: DiagramType = 'flow'
 let current: ConnectorKind = connectors.flow[0]
 /** The code as typed (Mermaid or PlantUML), and what the drawing produced for it */
 let source: { code: string; baseline: string } | null = null
+/** A Gantt chart is only ever drawn from its text, so the Mermaid for it is kept here */
+let ganttCode = ''
+const GANTT_SAMPLE = `gantt
+  title Project plan
+  dateFormat YYYY-MM-DD
+  section Plan
+  Research :done, research, 2026-01-05, 5d
+  Design :active, design, after research, 6d
+  section Build
+  Build it :build, after design, 10d
+  Test it :after build, 4d`
 let grid = true
 let loading = false
 let undo = new mxUndoManager()
@@ -122,6 +134,7 @@ function messageHeight(edge: any) {
 /** In whichever language the code panel is using */
 function generate() {
   const code = source?.code ?? ''
+  if (type === 'gantt') return isPlantUml(code) ? toPlantUml(ganttCode, type) : ganttCode
   const mermaid = toMermaid(model, type, directionOf(code), messageHeight)
   return mermaid !== null && isPlantUml(code) ? toPlantUml(mermaid, type) : mermaid
 }
@@ -364,6 +377,7 @@ function write() {
     diagram.setAttribute('code', source.code)
     diagram.setAttribute('baseline', source.baseline)
   }
+  if (type === 'gantt') diagram.setAttribute('gantt', ganttCode)
   diagram.appendChild(doc.importNode(new mxCodec().encode(model), true))
   file.appendChild(diagram)
   doc.appendChild(file)
@@ -383,6 +397,9 @@ function load(xml: string | null, kind: DiagramType) {
     const code = parsed?.diagram?.getAttribute('code')
     const baseline = parsed?.diagram?.getAttribute('baseline')
     source = code && baseline ? { code, baseline } : null
+    ganttCode = kind === 'gantt' ? (parsed?.diagram?.getAttribute('gantt') ?? '') : ''
+    // A new Gantt chart starts from an example, so there is something to change
+    if (kind === 'gantt' && !ganttCode) applyCode(GANTT_SAMPLE)
   } finally {
     loading = false
     undo = new mxUndoManager()
@@ -576,7 +593,9 @@ const nameOf = (cell: any) => readBox(cell)?.name ?? labelOf(cell)
 
 function applyCode(code: string) {
   const plant = isPlantUml(code) && PLANTUML_TYPES.includes(type)
-  const imported = fromMermaid(plant ? fromPlantUml(code, type) : code, type)
+  const mermaid = plant ? fromPlantUml(code, type) : code
+  const imported = fromMermaid(mermaid, type)
+  if (type === 'gantt') ganttCode = mermaid
   const before = new Map<string, any>(graph.getChildVertices(layer()).map((cell: any) => [nameOf(cell), cell.geometry]))
   const fresh = before.size === 0
   inOneStep(() => {
@@ -584,7 +603,7 @@ function applyCode(code: string) {
     const top = [...(imported.getRoot().getChildAt(0)?.children ?? [])]
     graph.addCells(top, layer())
     // What was already placed stays where the user left it
-    if (type === 'seq') return
+    if (type === 'seq' || type === 'gantt') return
     for (const cell of top) {
       const place = cell.vertex ? before.get(nameOf(cell)) : null
       if (!place) continue

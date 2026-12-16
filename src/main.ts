@@ -15,12 +15,14 @@ import { watchMemory } from './lib/memory.svelte'
 import { behaveLikeNativeApp } from './lib/native'
 import { refreshPacks } from './lib/packs.svelte'
 import { flushAll } from './lib/project.svelte'
+import { loadPrefs } from './lib/prefs.svelte'
 import { flushSettings, loadSettings } from './lib/settings.svelte'
 import { ask } from './lib/ui/prompts.svelte'
 
 behaveLikeNativeApp()
 // A damaged settings file must not stop the app from opening
 await loadSettings().catch(console.error)
+loadPrefs()
 mount(App, { target: document.getElementById('app')! })
 watchMemory()
 refreshPacks()

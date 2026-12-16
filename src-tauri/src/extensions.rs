@@ -21,6 +21,8 @@ pub struct Manifest {
     snippets: BTreeMap<String, Vec<Snippet>>,
     templates: Vec<Template>,
     runners: Vec<Runner>,
+    /// Colours for more file types
+    languages: Vec<Language>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -49,6 +51,15 @@ pub struct Runner {
     #[serde(default)]
     pub compile: Vec<String>,
     pub run: Vec<String>,
+}
+
+/// Which of Quadra's built-in syntax colourings a file type gets
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Language {
+    name: String,
+    extensions: Vec<String>,
+    syntax: String,
 }
 
 #[derive(Serialize)]

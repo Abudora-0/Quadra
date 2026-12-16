@@ -3,7 +3,8 @@ import type { EditorState } from '@codemirror/state'
 import { api, type TreeNode } from './api'
 import { isDiagram } from './diagrams/catalog'
 import { breakpointLines } from './editor/breakpoints'
-import { createState } from './editor/setup'
+import { createState, linting, lintFor, wrapExtension, wrapping } from './editor/setup'
+import { prefs } from './prefs.svelte'
 import { go, setLanguage } from './nav.svelte'
 import { addRecent, DEFAULT_ROOT, projectState, saveSettings, settings } from './settings.svelte'
 import { languageFor } from './theme/themes'
@@ -158,9 +159,9 @@ function newState(doc: Doc, text: string) {
       doc.dirty = true
       project.unsaved = true
       clearTimeout(doc.timer)
-      doc.timer = setTimeout(() => save(doc), SAVE_DELAY_MS)
+      if (prefs.autosave) doc.timer = setTimeout(() => save(doc), SAVE_DELAY_MS)
     }
-  }, stops)
+  }, stops, () => void save(doc))
 }
 
 export const isDatabase = (path: string) => /\.(db|sqlite3?)$/i.test(path)
@@ -313,4 +314,15 @@ export async function refresh() {
     project.version++
   }
   remember()
+}
+
+/** The editor switches that can change while files are open. Used by the open file and every other tab. */
+export const editorPrefEffects = (path: string) => [wrapping.reconfigure(wrapExtension()), linting.reconfigure(lintFor(path))]
+
+/** Bring the tabs that are not on screen up to date with the Settings screen */
+export function applyPrefsToTabs() {
+  for (const doc of docs.values()) {
+    if (doc.path === project.active) continue
+    doc.state = doc.state.update({ effects: editorPrefEffects(doc.path) }).state
+  }
 }

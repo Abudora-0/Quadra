@@ -6,10 +6,10 @@ use serde::Serialize;
 use std::fs;
 use std::path::Path;
 
-const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
+pub(crate) const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_ENTRIES: usize = 2000;
 const MAX_DEPTH: usize = 6;
-const SKIPPED: [&str; 4] = ["node_modules", "__pycache__", "target", "venv"];
+pub(crate) const SKIPPED: [&str; 4] = ["node_modules", "__pycache__", "target", "venv"];
 
 const STARTER: &str = "# Your first program. Press F5 to run it.\n\
 name = input(\"What is your name? \")\n\

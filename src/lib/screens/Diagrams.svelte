@@ -21,6 +21,7 @@
   import Properties from '../diagrams/Properties.svelte'
   import ShapePanel from '../diagrams/ShapePanel.svelte'
   import ToolFrame from '../frame/ToolFrame.svelte'
+  import { resolvedTheme } from '../prefs.svelte'
   import { initProject, project } from '../project.svelte'
   import { menu, showMenu } from '../ui/contextMenu.svelte'
   import Icon from '../ui/Icon.svelte'
@@ -39,7 +40,7 @@
   let asked = 0
 
   const info = $derived(diagramTypes.find((type) => type.id === diagrams.type)!)
-  const coding = $derived(mode === 'code' && info.mermaid)
+  const coding = $derived((mode === 'code' || !!info.codeOnly) && info.mermaid)
   const selected = $derived(view?.selection.count ?? 0)
   const title = $derived(diagrams.path ?? `New ${info.name} diagram`)
 
@@ -197,6 +198,9 @@
     else return
     e.preventDefault()
   }
+
+  // Read once: changing it would reload the frame and lose the drawing
+  const frameTheme = resolvedTheme()
 </script>
 
 <svelte:window onkeydown={keys} />
@@ -212,6 +216,7 @@
   {/snippet}
 
   {#snippet actions()}
+    {#if !info.codeOnly}
     <div class="modes" role="group" aria-label="Editing mode">
       <button aria-pressed={!coding} onclick={() => (mode = 'drag')}>Drag</button>
       <button
@@ -220,6 +225,7 @@
         title={info.mermaid ? 'Edit as code' : `${info.name} diagrams have no code form`}
         onclick={() => (mode = 'code')}>Code</button>
     </div>
+    {/if}
     <ExportButton {canvas} disabled={!view?.shapes} bind:open={exporting} />
   {/snippet}
 
@@ -267,7 +273,7 @@
         <button aria-label="Fit to window" title="Fit to window" onclick={() => canvas?.zoom('fit')}><Icon name="fit" size={15} /></button>
       </div>
     </div>
-    <iframe bind:this={frame} src="canvas.html" title="Diagram canvas" onload={connect}></iframe>
+    <iframe bind:this={frame} src="canvas.html?theme={frameTheme}" title="Diagram canvas" onload={connect}></iframe>
   </main>
 
   {#if !coding}

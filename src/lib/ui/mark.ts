@@ -1,5 +1,34 @@
-/** The Quadra mark: four tiles, one for each tool. The app and the icon script both draw it from here. */
+/**
+ * The Quadra mark is a Q ring whose tail is a text cursor (`brand`). The four tiles
+ * below are the tool icons on the Home screen. The app and the icon script both
+ * draw from here.
+ */
 type Point = [number, number]
+
+/** The Q, drawn in a 120 box: a ring open at the bottom right with a cursor block where the tail goes */
+export const brand = {
+  cx: 60,
+  cy: 54,
+  radius: 34,
+  width: 16,
+  /** Degrees clockwise from east: the ring runs from `from` round to `to` */
+  from: 78,
+  to: 372,
+  cursor: { x: 84, y: 76, width: 16, height: 30, radius: 3 },
+  /** A square window onto the 120 box that centres the ink */
+  box: { x: 8, y: 7, side: 104 },
+  ring: '#F2F2F3',
+  tail: '#60CDFF',
+}
+
+/** SVG path along the middle of the ring */
+export function ringPath(): string {
+  const at = (deg: number) => {
+    const rad = (deg * Math.PI) / 180
+    return `${(brand.cx + brand.radius * Math.cos(rad)).toFixed(2)},${(brand.cy + brand.radius * Math.sin(rad)).toFixed(2)}`
+  }
+  return `M${at(brand.from)}A${brand.radius},${brand.radius} 0 1 1 ${at(brand.to)}`
+}
 
 export interface Tile {
   colour: string

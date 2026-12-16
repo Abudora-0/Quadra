@@ -1,5 +1,5 @@
 /** Make draw.io's handles, guides and defaults look like the rest of Quadra. */
-import { dark } from './theme'
+import type { dark } from './theme'
 
 export function applyTheme(graph: any, theme: typeof dark) {
   // draw.io would invert our colours in a dark window, but they are already dark
@@ -23,9 +23,9 @@ export function applyTheme(graph: any, theme: typeof dark) {
 }
 
 /** Run once, before the graph is made */
-export function decorate() {
-  const accent = dark.title
-  const ring = dark.page
+export function decorate(theme: typeof dark) {
+  const accent = theme.title
+  const ring = theme.page
 
   Object.assign(mxConstants, {
     VERTEX_SELECTION_COLOR: accent,
@@ -55,7 +55,7 @@ export function decorate() {
       `<circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 1.5}" fill="${color}" stroke="${ring}" stroke-width="1.5"/>`,
     )
   const corner = dot(12, accent)
-  const middle = dot(10, dark.fk)
+  const middle = dot(10, theme.fk)
   mxVertexHandler.prototype.handleImage = corner
   mxVertexHandler.prototype.secondaryHandleImage = middle
   Object.assign(mxEdgeHandler.prototype, {
@@ -68,7 +68,7 @@ export function decorate() {
     labelHandleImage: middle,
   })
   Object.assign(HoverIcons.prototype, { mainHandle: corner, endMainHandle: corner, secondaryHandle: middle })
-  mxConstraintHandler.prototype.pointImage = dot(9, dark.edge)
+  mxConstraintHandler.prototype.pointImage = dot(9, theme.edge)
 
   mxVertexHandler.prototype.rotationEnabled = false
 

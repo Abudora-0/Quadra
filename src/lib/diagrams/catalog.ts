@@ -1,17 +1,21 @@
 /** The six diagram types: their files, shapes and connectors. Used by the screen and the canvas. */
 
-export type DiagramType = 'flow' | 'class' | 'seq' | 'er' | 'dfd' | 'ucd'
+export type DiagramType = 'flow' | 'class' | 'seq' | 'er' | 'dfd' | 'ucd' | 'state' | 'mind' | 'gantt'
 
-export const diagramTypes: { id: DiagramType; name: string; ext: string; file: string; mermaid: boolean }[] = [
+export const diagramTypes: { id: DiagramType; name: string; ext: string; file: string; mermaid: boolean; codeOnly?: boolean }[] = [
   { id: 'flow', name: 'Flowchart', ext: 'flow', file: 'flowchart', mermaid: true },
   { id: 'class', name: 'Class', ext: 'uml', file: 'classes', mermaid: true },
   { id: 'seq', name: 'Sequence', ext: 'seq', file: 'sequence', mermaid: true },
   { id: 'er', name: 'ER', ext: 'erd', file: 'diagram', mermaid: true },
   { id: 'dfd', name: 'DFD', ext: 'dfd', file: 'dataflow', mermaid: true },
   { id: 'ucd', name: 'Use case', ext: 'ucd', file: 'usecases', mermaid: true },
+  { id: 'state', name: 'State', ext: 'state', file: 'states', mermaid: true },
+  { id: 'mind', name: 'Mind map', ext: 'mind', file: 'mindmap', mermaid: true },
+  // A Gantt chart is written as code, the drawing is what the code looks like
+  { id: 'gantt', name: 'Gantt', ext: 'gantt', file: 'plan', mermaid: true, codeOnly: true },
 ]
 
-export const isDiagram = (path: string) => /\.(flow|uml|seq|erd|dfd|ucd)$/i.test(path)
+export const isDiagram = (path: string) => /\.(flow|uml|seq|erd|dfd|ucd|state|mind|gantt)$/i.test(path)
 
 export function typeOf(path: string): DiagramType {
   const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
@@ -111,6 +115,18 @@ export const shapes: Record<DiagramType, ShapeKind[]> = {
     shape('system', 'System', rounded, 280, 340, 'rounded=1;arcSize=4;verticalAlign=top;fontStyle=1;fillColor=none;pointerEvents=0;'),
     shape('remark', 'Note', noteIcon, 140, 70, 'shape=note;size=14;align=left;spacingLeft=8;', 'Note'),
   ],
+  state: [
+    shape('state', 'State', rounded, 150, 56, 'rounded=1;arcSize=24;', 'State'),
+    shape('initial', 'Start', 'M9 10a6 6 0 1012 0 6 6 0 10-12 0', 26, 26, 'ellipse;aspect=fixed;fillColor=#9AA0A6;strokeColor=none;', ''),
+    shape('final', 'End', 'M6 10a9 9 0 1018 0 9 9 0 10-18 0M10 10a5 5 0 1010 0 5 5 0 10-10 0', 30, 30, 'shape=doubleEllipse;aspect=fixed;', ''),
+    shape('choice', 'Choice', 'M15 2l9 8-9 8-9-8z', 40, 40, 'rhombus;', ''),
+    shape('fork', 'Fork, join', 'M3 8h24v4H3z', 100, 10, 'rounded=1;arcSize=20;fillColor=#9AA0A6;strokeColor=none;', ''),
+  ],
+  mind: [
+    shape('central', 'Central idea', ellipse, 140, 80, 'ellipse;fontStyle=1;', 'Central idea'),
+    shape('topic', 'Topic', 'M7 3h16a4 4 0 010 14H7a4 4 0 010-14z', 130, 40, 'rounded=1;arcSize=50;', 'Topic'),
+  ],
+  gantt: [],
 }
 
 export const findShape = (id: string) => Object.values(shapes).flat().find((item) => item.id === id)
@@ -166,6 +182,9 @@ export const connectors: Record<DiagramType, ConnectorKind[]> = {
     link('11', 'One to one', '1 : 1', right + none),
   ],
   dfd: [link('data', 'Data flow', '→', straight + arrow, 'data')],
+  state: [link('transition', 'Transition', '→', right + arrow, 'event')],
+  mind: [link('branch', 'Branch', '−', 'curved=1;html=1;startArrow=none;endArrow=none;strokeWidth=3;')],
+  gantt: [link('none', 'None', '−', straight + none)],
   ucd: [
     link('uses', 'Association', '−', straight + none),
     link('include', 'Include', '⇢', `${straight}${open}dashed=1;`, '«include»'),

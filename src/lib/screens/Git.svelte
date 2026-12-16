@@ -2,7 +2,8 @@
   import { onMount } from 'svelte'
   import ToolFrame from '../frame/ToolFrame.svelte'
   import Diff from '../git/Diff.svelte'
-  import { commit, createRepository, discard, git, newBranch, refresh, select, selectCommit, show, stage, staged, switchTo, sync, unstaged } from '../git.svelte'
+  import ConflictView from '../git/ConflictView.svelte'
+  import { abortMerge, cloneRepository, commit, createRepository, discard, dropStash, git, mergeBranch, newBranch, openConflict, refresh, restoreStash, saveConflict, select, selectCommit, show, stage, staged, stashChanges, switchTo, sync, unstaged } from '../git.svelte'
   import { api, type Change } from '../api'
   import { initProject, project, projectName } from '../project.svelte'
   import { showMenu } from '../ui/contextMenu.svelte'
@@ -24,6 +25,30 @@
       ...names.map((name) => ({ label: name, hint: name === status!.branch ? 'Current' : '', run: () => switchTo(name) })),
       { label: 'New branch…', run: newBranch },
     ])
+  }
+
+  function more(event: MouseEvent) {
+    const button = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    const at = new MouseEvent('click', { clientX: button.left, clientY: button.bottom + 6 })
+    showMenu(at, [
+      ...(status?.repo
+        ? [
+            { label: 'Stash changes…', run: stashChanges },
+            { label: `Merge a branch into ${status.branch}…`, run: () => mergeFrom(at) },
+            ...(status.merging ? [{ label: 'Abort the merge', run: abortMerge }] : []),
+          ]
+        : []),
+      { label: 'Clone a repository…', run: cloneRepository },
+    ])
+  }
+
+  async function mergeFrom(at: MouseEvent) {
+    const names = (await api.gitBranches(status!.repo!)).filter((name) => name !== status!.branch)
+    if (!names.length) {
+      git.error = 'There is no other branch to merge in.'
+      return
+    }
+    showMenu(at, names.map((name) => ({ label: name, run: () => mergeBranch(name) })))
   }
 
   function keys(e: KeyboardEvent) {
@@ -61,6 +86,7 @@
         {git.busy === 'push' ? 'Pushing…' : 'Push'}
       </button>
     {/if}
+    <button class="btn" aria-haspopup="menu" title="Stash, merge and clone" onclick={more}>More</button>
   {/snippet}
 
   {#if !status}
@@ -76,6 +102,7 @@
         <p>Git keeps a history of your files, so you can see what changed and go back.</p>
         <button class="btn primary" onclick={createRepository}>Create repository</button>
       {/if}
+      {#if git.busy === 'clone'}<p role="status">Cloning, this can take a minute…</p>{/if}
       {#if git.error}<p class="error" role="alert">{git.error}</p>{/if}
     </main>
   {:else}
@@ -84,6 +111,18 @@
         <button aria-pressed={git.view === 'changes'} onclick={() => show('changes')}>Changes</button>
         <button aria-pressed={git.view === 'history'} onclick={() => show('history')}>History</button>
       </div>
+
+      {#if status.merging}
+        <div class="notice" role="status">
+          A merge is in progress. Settle the files marked U, then commit.
+          <button onclick={abortMerge}>Abort the merge</button>
+        </div>
+      {:else if git.notice}
+        <div class="notice" role="status">
+          {git.notice}
+          <button onclick={() => (git.notice = '')}>Dismiss</button>
+        </div>
+      {/if}
 
       {#if !status.own}
         <div class="notice">
@@ -97,6 +136,20 @@
           {@render group('Staged', ready, true)}
           {@render group('Changes', pending, false)}
           {#if status.more}<p class="none">{status.more} more files not shown</p>{/if}
+          {#if git.stashes.length}
+            <div class="label">Stashes <span>{git.stashes.length}</span></div>
+            {#each git.stashes as stash (stash.index)}
+              <div class="row">
+                <span class="name stash" title={stash.message}><span class="file">{stash.message}</span></span>
+                <button class="act" aria-label="Bring back {stash.message}" title="Bring these changes back and remove the stash" onclick={() => restoreStash(stash.index)}>
+                  <Icon name="redo" size={14} />
+                </button>
+                <button class="act" aria-label="Delete {stash.message}" title="Delete the stash" onclick={() => dropStash(stash)}>
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+            {/each}
+          {/if}
           {#if !status.changes.length}<p class="none">Nothing to commit, everything is saved in history.</p>{/if}
         </div>
         <div class="commit">
@@ -123,7 +176,10 @@
     <main>
       {#if git.error}<pre class="error bar" role="alert">{git.error}</pre>{/if}
       <div class="head">
-        {#if git.view === 'history'}
+        {#if git.conflict}
+          {git.conflict.path}
+          <span>settling clashes</span>
+        {:else if git.view === 'history'}
           {git.commit ? `Commit ${git.commit}` : 'History'}
         {:else if git.selected}
           {git.selected.path}
@@ -132,7 +188,13 @@
           No changes
         {/if}
       </div>
-      <Diff text={git.diff} />
+      {#if git.conflict}
+        {#key git.conflict.path}
+          <ConflictView path={git.conflict.path} text={git.conflict.text} onsave={saveConflict} onclose={() => (git.conflict = null)} />
+        {/key}
+      {:else}
+        <Diff text={git.diff} />
+      {/if}
     </main>
   {/if}
 </ToolFrame>
@@ -146,19 +208,25 @@
     {#each changes as change (change.path)}
       {@const letter = (side ? change.staged : change.unstaged)!}
       <div class="row" class:current={git.selected?.path === change.path && git.selected.staged === side}>
-        <button class="name" title="{words[letter]}: {change.path}" onclick={() => select(change.path, side)}>
+        <button class="name" title="{words[letter]}: {change.path}" onclick={() => (letter === 'U' ? openConflict(change.path) : select(change.path, side))}>
           <span class="badge {letter === '?' ? 'A' : letter}">{letter === '?' ? 'N' : letter}</span>
           <span class="file">{nameOf(change.path)}</span>
           <span class="folder">{folderOf(change.path)}</span>
         </button>
-        {#if !side}
+        {#if !side && letter !== 'U'}
           <button class="act" aria-label="Discard changes to {change.path}" title="Discard" onclick={() => discard(change)}>
             <Icon name="undo" size={14} />
           </button>
         {/if}
-        <button class="act" aria-label="{side ? 'Unstage' : 'Stage'} {change.path}" title={side ? 'Unstage' : 'Stage'} onclick={() => stage([change], !side)}>
-          <Icon name={side ? 'minus' : 'plus'} size={14} />
-        </button>
+        {#if letter === 'U'}
+          <button class="act" aria-label="Settle the clashes in {change.path}" title="Settle the clashes" onclick={() => openConflict(change.path)}>
+            <Icon name="align" size={14} />
+          </button>
+        {:else}
+          <button class="act" aria-label="{side ? 'Unstage' : 'Stage'} {change.path}" title={side ? 'Unstage' : 'Stage'} onclick={() => stage([change], !side)}>
+            <Icon name={side ? 'minus' : 'plus'} size={14} />
+          </button>
+        {/if}
       </div>
     {/each}
   {/if}
@@ -320,6 +388,9 @@
   .act:hover {
     background: var(--border);
     color: var(--text);
+  }
+  .stash {
+    cursor: default;
   }
   .none {
     margin: 0;

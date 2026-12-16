@@ -47,6 +47,10 @@ export interface InstallProgress {
   total: number
 }
 
+export type TerminalEvent =
+  | { type: 'output'; stream: 'out' | 'err'; text: string }
+  | { type: 'exit'; code: number | null; stopped: boolean }
+
 export type RunEvent =
   | { type: 'output'; stream: 'out' | 'err'; text: string }
   | { type: 'started' }
@@ -153,8 +157,15 @@ export interface GitStatus {
   ahead: number
   behind: number
   identity: boolean
+  /** A merge is half done, waiting for its conflicts to be settled */
+  merging: boolean
   changes: Change[]
   more: number
+}
+
+export interface Stash {
+  index: number
+  message: string
 }
 
 export interface Commit {
@@ -175,9 +186,30 @@ export interface Extension {
   snippets: Record<string, { prefix: string; detail: string; body: string }[]>
   templates: { name: string; files: Record<string, string> }[]
   runners: { name: string; extensions: string[]; compile: string[]; run: string[] }[]
+  languages: { name: string; extensions: string[]; syntax: string }[]
+}
+
+export interface Update {
+  latest: string
+  newer: boolean
+  url: string
+  notes: string
+}
+
+export interface SearchHit {
+  path: string
+  line: number
+  column: number
+  before: string
+  matched: string
+  after: string
 }
 
 export const api = {
+  searchFiles: (root: string, query: string, caseSensitive: boolean, wholeWord: boolean, regex: boolean) =>
+    invoke<{ hits: SearchHit[]; files: number; more: boolean }>('search_files', { root, query, caseSensitive, wholeWord, regex }),
+  checkUpdate: (current: string) => invoke<Update>('check_update', { current }),
+  openReleasePage: (url: string) => invoke<void>('open_release_page', { url }),
   listExtensions: () => invoke<{ folder: string; items: Extension[] }>('list_extensions'),
   setExtension: (id: string, on: boolean) => invoke<void>('set_extension', { id, on }),
   openExtensions: (example: boolean) => invoke<void>('open_extensions', { example }),
@@ -194,6 +226,15 @@ export const api = {
   gitBranches: (repo: string) => invoke<string[]>('git_branches', { repo }),
   gitSwitch: (repo: string, branch: string, create: boolean) => invoke<void>('git_switch', { repo, branch, create }),
   gitSync: (repo: string, push: boolean) => invoke<void>('git_sync', { repo, push }),
+  gitStashList: (repo: string) => invoke<Stash[]>('git_stash_list', { repo }),
+  gitStashPush: (repo: string, message: string) => invoke<void>('git_stash_push', { repo, message }),
+  gitStashApply: (repo: string, index: number, drop: boolean) => invoke<void>('git_stash_apply', { repo, index, drop }),
+  gitStashDrop: (repo: string, index: number) => invoke<void>('git_stash_drop', { repo, index }),
+  gitMerge: (repo: string, branch: string) => invoke<'merged' | 'conflicts'>('git_merge', { repo, branch }),
+  gitMergeAbort: (repo: string) => invoke<void>('git_merge_abort', { repo }),
+  gitConflictText: (repo: string, path: string) => invoke<string>('git_conflict_text', { repo, path }),
+  gitResolve: (repo: string, path: string, text: string) => invoke<void>('git_resolve', { repo, path, text }),
+  gitClone: (url: string) => invoke<string>('git_clone', { url }),
   ensureProject: (root: string) => invoke<void>('ensure_project', { root }),
   portablePath: (path: string) => invoke<string>('portable_path', { path }),
   listTree: (root: string) => invoke<TreeNode[]>('list_tree', { root }),
@@ -241,6 +282,16 @@ export const api = {
   sendInput: (text: string) => invoke<void>('send_input', { text }),
   endInput: () => invoke<void>('end_input'),
   stopRun: () => invoke<void>('stop_run'),
+  /** Runs a file once on this input, for the practice checks */
+  checkRun: (root: string, path: string, input: string) =>
+    invoke<{ stdout: string; stderr: string; code: number | null; timed_out: boolean }>('check_run', { root, path, input }),
+
+  terminalCd: (root: string, cwd: string, target: string) => invoke<string>('terminal_cd', { root, cwd, target }),
+  terminalRun: (root: string, cwd: string, line: string, onEvent: (event: TerminalEvent) => void) =>
+    invoke<void>('terminal_run', { root, cwd, line, events: channel(onEvent) }),
+  terminalInput: (text: string) => invoke<void>('terminal_input', { text }),
+  terminalEndInput: () => invoke<void>('terminal_end_input'),
+  terminalStop: () => invoke<void>('terminal_stop'),
 
   dbRun: (engine: Engine, root: string, database: string, script: string, firstLine: number) =>
     invoke<Report>('db_run', { engine, root, database, script, firstLine }),

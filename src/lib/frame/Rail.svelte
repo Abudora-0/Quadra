@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app, go, tools } from '../nav.svelte'
+  import { update } from '../update.svelte'
   import Icon from '../ui/Icon.svelte'
 </script>
 
@@ -16,12 +17,27 @@
       </button>
     {/each}
   </div>
-  <button aria-label="Settings" title="Settings are not available yet" disabled>
+  <button
+    aria-label="Settings"
+    aria-current={app.screen === 'settings' ? 'page' : undefined}
+    title="Settings (Ctrl+,)"
+    onclick={() => go('settings')}
+  >
     <Icon name="sliders" />
+    {#if update.latest}<i class="badge" aria-label="An update is available"></i>{/if}
   </button>
 </nav>
 
 <style>
+  .badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
   nav {
     width: 56px;
     flex: none;
@@ -44,6 +60,7 @@
     border-radius: 11px;
     background: transparent;
     color: var(--muted);
+    position: relative;
     display: grid;
     place-items: center;
     transition:

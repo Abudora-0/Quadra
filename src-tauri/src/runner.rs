@@ -291,7 +291,7 @@ fn start(
     Ok(Some((child, job)))
 }
 
-fn read_pipe(pipe: Option<impl Read + Send + 'static>, stream: Stream, chunks: SyncSender<(Stream, Vec<u8>)>) {
+pub(crate) fn read_pipe(pipe: Option<impl Read + Send + 'static>, stream: Stream, chunks: SyncSender<(Stream, Vec<u8>)>) {
     let Some(mut pipe) = pipe else { return };
     thread::spawn(move || {
         let mut buffer = [0; 8 * 1024];
@@ -304,7 +304,7 @@ fn read_pipe(pipe: Option<impl Read + Send + 'static>, stream: Stream, chunks: S
 }
 
 /// Group chunks into batches until both pipes close.
-fn forward(chunks: Receiver<(Stream, Vec<u8>)>, mut send: impl FnMut(Stream, String)) {
+pub(crate) fn forward(chunks: Receiver<(Stream, Vec<u8>)>, mut send: impl FnMut(Stream, String)) {
     let mut out = Decoder::default();
     let mut err = Decoder::default();
     let mut emit = |stream: Stream, bytes: &[u8]| {

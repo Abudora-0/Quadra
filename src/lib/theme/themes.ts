@@ -25,6 +25,7 @@ export const toolThemes = {
   diagrams: palette('#F5B93A'),
   preview: palette('#FF8F66'),
   git: palette('#F28CB1'),
+  practice: palette('#7BE08A'),
 }
 
 export interface Language {
@@ -83,7 +84,25 @@ export function languageFor(path: string) {
   return languages.find((language) => language.extensions.includes(extension))
 }
 
-export function applyPalette(p: Palette) {
+/** The light window: Windows 11 style greys, with the accent darkened so it reads on white */
+const lightSurfaces = {
+  bg: '#F3F3F3',
+  editor: '#FFFFFF',
+  panel: '#FAFAFA',
+  raised: '#E8E8E8',
+  border: '#E0E0E0',
+  borderStrong: '#BDBDBD',
+}
+
+/** Mix a #rrggbb colour with black */
+function darken(hex: string, amount: number) {
+  const channels = [1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * (1 - amount)))
+  return `#${channels.map((c) => c.toString(16).padStart(2, '0')).join('')}`
+}
+
+export function applyPalette(palette: Palette, mode: 'dark' | 'light' = 'dark') {
+  const p = mode === 'light' ? { ...palette, ...lightSurfaces, accent: darken(palette.accent, 0.5) } : palette
+  document.documentElement.dataset.theme = mode
   const style = document.documentElement.style
   style.setProperty('--bg', p.bg)
   style.setProperty('--editor', p.editor)

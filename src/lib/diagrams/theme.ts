@@ -22,3 +22,9 @@ export const light: typeof dark = {
   pk: '#9A6700',
   fk: '#1565C0',
 }
+
+/** The light window on screen: the paper colours with a darker accent */
+export const lightScreen: typeof dark = { ...light, title: '#B26B00', pk: '#9A6700' }
+
+/** What the drawing uses on screen, chosen by the frame's address (canvas.html?theme=light) */
+export const screen = new URLSearchParams(location.search).get('theme') === 'light' ? lightScreen : dark

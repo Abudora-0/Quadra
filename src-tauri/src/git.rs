@@ -86,6 +86,8 @@ pub struct Status {
     ahead: u32,
     behind: u32,
     identity: bool,
+    /// A merge is half done, waiting for its conflicts to be settled
+    merging: bool,
     changes: Vec<Change>,
     more: usize,
 }
@@ -155,8 +157,15 @@ fn status(root: &Path) -> Result<Status, String> {
     status.remote = !git(&top, &["remote"])?.trim().is_empty();
     let configured = |key| git(&top, &["config", key]).is_ok();
     status.identity = configured("user.name") && configured("user.email");
+    status.merging = merge_in_progress(&top);
     status.repo = Some(top.to_string_lossy().replace('/', "\\"));
     Ok(status)
+}
+
+fn merge_in_progress(top: &Path) -> bool {
+    git(top, &["rev-parse", "--git-path", "MERGE_HEAD"])
+        .map(|path| top.join(path.trim()).is_file())
+        .unwrap_or(false)
 }
 
 #[tauri::command(async)]
@@ -295,10 +304,158 @@ pub fn git_sync(repo: String, push: bool) -> Result<(), String> {
     git(folder, &["push", "-q", "-u", remote, "HEAD"]).map(drop)
 }
 
+// ---- stash ----
+
+#[derive(Serialize, Debug)]
+pub struct Stash {
+    index: usize,
+    message: String,
+}
+
+#[tauri::command(async)]
+pub fn git_stash_list(repo: String) -> Result<Vec<Stash>, String> {
+    let text = git(Path::new(&repo), &["stash", "list", "--format=%gs"])?;
+    Ok(text
+        .lines()
+        .enumerate()
+        .map(|(index, line)| {
+            // "WIP on main: abc123 subject" or "On main: the name you gave"
+            let message = line.split_once(": ").map_or(line, |(_, rest)| rest);
+            Stash { index, message: message.to_string() }
+        })
+        .collect())
+}
+
+/// Puts the changes, new files included, aside and gives back a clean folder.
+#[tauri::command(async)]
+pub fn git_stash_push(repo: String, message: String) -> Result<(), String> {
+    let folder = Path::new(&repo);
+    let message = message.trim();
+    if message.is_empty() {
+        git(folder, &["stash", "push", "-u", "-q"]).map(drop)
+    } else {
+        git(folder, &["stash", "push", "-u", "-q", "-m", message]).map(drop)
+    }
+}
+
+/// Bring a stash back. With `drop` it is removed once it applied cleanly.
+#[tauri::command(async)]
+pub fn git_stash_apply(repo: String, index: usize, drop: bool) -> Result<(), String> {
+    let name = format!("stash@{{{index}}}");
+    git(Path::new(&repo), &["stash", if drop { "pop" } else { "apply" }, "-q", &name]).map(std::mem::drop)
+}
+
+#[tauri::command(async)]
+pub fn git_stash_drop(repo: String, index: usize) -> Result<(), String> {
+    let name = format!("stash@{{{index}}}");
+    git(Path::new(&repo), &["stash", "drop", "-q", &name]).map(drop)
+}
+
+// ---- merge ----
+
+/// "merged", or "conflicts" when the files that clash are left for the user to settle.
+#[tauri::command(async)]
+pub fn git_merge(repo: String, branch: String) -> Result<String, String> {
+    let folder = Path::new(&repo);
+    git(folder, &["check-ref-format", "--branch", &branch]).map_err(|_| format!("\"{branch}\" is not a usable branch name."))?;
+    match git(folder, &["merge", "--no-edit", &branch]) {
+        Ok(_) => Ok("merged".into()),
+        Err(_) if merge_in_progress(folder) => Ok("conflicts".into()),
+        Err(error) => Err(error),
+    }
+}
+
+#[tauri::command(async)]
+pub fn git_merge_abort(repo: String) -> Result<(), String> {
+    git(Path::new(&repo), &["merge", "--abort"]).map(drop)
+}
+
+/// A file inside the repository, from a path that cannot climb out of it.
+fn repo_file(repo: &str, path: &str) -> Result<PathBuf, String> {
+    let relative = Path::new(path);
+    let safe = relative.components().all(|part| matches!(part, std::path::Component::Normal(_)));
+    if !safe || path.is_empty() {
+        return Err("That path is not inside the repository.".into());
+    }
+    Ok(Path::new(repo).join(relative))
+}
+
+#[tauri::command(async)]
+pub fn git_conflict_text(repo: String, path: String) -> Result<String, String> {
+    let file = repo_file(&repo, &path)?;
+    let text = std::fs::read_to_string(&file).map_err(|error| format!("Could not read {path}: {error}"))?;
+    Ok(text.replace("\r\n", "\n"))
+}
+
+/// Save the settled file and mark it resolved.
+#[tauri::command(async)]
+pub fn git_resolve(repo: String, path: String, text: String) -> Result<(), String> {
+    let file = repo_file(&repo, &path)?;
+    if text.lines().any(|line| line.starts_with("<<<<<<< ") || line.starts_with(">>>>>>> ")) {
+        return Err("Some conflicts are still open in this file.".into());
+    }
+    std::fs::write(&file, text).map_err(|error| format!("Could not save {path}: {error}"))?;
+    git(Path::new(&repo), &["add", "--", &path]).map(drop)
+}
+
+// ---- clone ----
+
+fn clone_url_ok(url: &str) -> bool {
+    let url = url.trim();
+    !url.starts_with('-')
+        && !url.contains(char::is_whitespace)
+        && ["https://", "http://", "ssh://", "git@"].iter().any(|start| url.starts_with(start))
+}
+
+/// A folder name from the end of the address: .../quadra.git gives "quadra"
+fn clone_name(url: &str) -> String {
+    let last = url.trim().trim_end_matches('/').rsplit(['/', ':']).next().unwrap_or("");
+    let name: String = last
+        .trim_end_matches(".git")
+        .chars()
+        .map(|c| if c.is_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '-' })
+        .collect();
+    if name.trim_matches('.').is_empty() { "repository".into() } else { name }
+}
+
+/// Copies a repository into a new folder of the projects folder and gives back that project.
+#[tauri::command(async)]
+pub fn git_clone(url: String) -> Result<String, String> {
+    if !clone_url_ok(&url) {
+        return Err("Paste the web address of the repository, starting with https://".into());
+    }
+    let projects = crate::paths::app_dir().join("projects");
+    std::fs::create_dir_all(&projects).map_err(|error| format!("Could not prepare the projects folder: {error}"))?;
+    let base = clone_name(&url);
+    let mut name = base.clone();
+    let mut number = 2;
+    while projects.join(&name).exists() {
+        name = format!("{base}-{number}");
+        number += 1;
+    }
+    // Other transports can run programs, and the address came from a text box
+    let args = ["-c", "protocol.ext.allow=never", "-c", "protocol.file.allow=never", "clone", "-q", "--", url.trim(), &name];
+    git(&projects, &args)?;
+    Ok(format!("projects/{name}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn clone_addresses_and_names() {
+        assert!(clone_url_ok("https://github.com/Abudora-0/Quadra.git"));
+        assert!(clone_url_ok("git@github.com:me/thing.git"));
+        assert!(!clone_url_ok("--upload-pack=calc"));
+        assert!(!clone_url_ok("ext::sh -c calc"));
+        assert!(!clone_url_ok("C:\\stuff\\repo"));
+        assert!(!clone_url_ok("https://a.com/x y"));
+        assert_eq!(clone_name("https://github.com/Abudora-0/Quadra.git"), "Quadra");
+        assert_eq!(clone_name("git@github.com:me/my repo.git/"), "my-repo");
+        assert_eq!(clone_name("https://example.com/"), "example.com");
+    }
 
     #[test]
     fn a_repository_from_first_file_to_pushed_branch() {
@@ -356,6 +513,39 @@ mod tests {
         let pushed = status(&root).unwrap();
         assert!(pushed.remote && pushed.upstream && pushed.ahead == 0);
         git_sync(repo.clone(), false).unwrap();
+
+        // Stash puts changes aside, new files too, and brings them back
+        write("b.txt", "stashed\n");
+        write("new.txt", "fresh\n");
+        git_stash_push(repo.clone(), "my work".into()).unwrap();
+        assert!(status(&root).unwrap().changes.is_empty());
+        let stashes = git_stash_list(repo.clone()).unwrap();
+        assert_eq!((stashes.len(), stashes[0].message.as_str()), (1, "my work"));
+        git_stash_apply(repo.clone(), 0, true).unwrap();
+        assert_eq!(status(&root).unwrap().changes.len(), 2);
+        assert!(git_stash_list(repo.clone()).unwrap().is_empty());
+        git_discard(repo.clone(), "b.txt".into(), false).unwrap();
+        git_discard(repo.clone(), "new.txt".into(), true).unwrap();
+
+        // Two branches that change the same line clash, and the clash can be settled
+        write("b.txt", "feature side\n");
+        git_stage(repo.clone(), vec!["b.txt".into()], true).unwrap();
+        git_commit(repo.clone(), "feature change".into()).unwrap();
+        git_switch(repo.clone(), "main".into(), false).unwrap();
+        write("b.txt", "main side\n");
+        git_stage(repo.clone(), vec!["b.txt".into()], true).unwrap();
+        git_commit(repo.clone(), "main change".into()).unwrap();
+        assert_eq!(git_merge(repo.clone(), "feature".into()).unwrap(), "conflicts");
+        let clashing = status(&root).unwrap();
+        assert!(clashing.merging && clashing.changes[0].unstaged == Some('U'));
+        let text = git_conflict_text(repo.clone(), "b.txt".into()).unwrap();
+        assert!(text.contains("<<<<<<<") && text.contains("feature side") && text.contains("main side"));
+        assert!(git_resolve(repo.clone(), "b.txt".into(), text).is_err());
+        assert!(git_conflict_text(repo.clone(), "..\\x".into()).is_err());
+        git_resolve(repo.clone(), "b.txt".into(), "both\n".into()).unwrap();
+        git_commit(repo.clone(), "merged".into()).unwrap();
+        assert!(!status(&root).unwrap().merging);
+        assert_eq!(git_merge(repo.clone(), "feature".into()).unwrap(), "merged");
 
         // A folder inside the repository is not its own
         let inner = root.join("inner");

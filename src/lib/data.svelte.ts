@@ -6,6 +6,7 @@ import {
   type Engine,
   type EngineId,
   type MongoReport,
+  type QueryResult,
   type Report,
   type ServerStatus,
   type SqlLogin,
@@ -28,6 +29,7 @@ import {
 import { projectState, saveSettings, settings } from './settings.svelte'
 import { ask } from './ui/prompts.svelte'
 import { completeFrom } from './editor/complete'
+import { deleteSql, findEditTarget, updateSql, type EditTarget } from './data/edit'
 
 export const data = $state({
   /** Server databases, which only the server knows */
@@ -38,7 +40,9 @@ export const data = $state({
   report: null as Report | null,
   /** Which of the report's results is shown */
   result: 0,
-  tab: 'result' as 'result' | 'messages' | 'schema',
+  tab: 'result' as 'result' | 'messages' | 'schema' | 'chart',
+  /** What produced the report, so its rows can be edited */
+  script: '',
   running: false,
   /** A slow step in progress, such as loading a practice database */
   busy: '',
@@ -193,12 +197,14 @@ function showMongo(report: MongoReport) {
 export async function run(script: string, firstLine = 1) {
   const kind = engine()
   if (blocked() || !script.trim()) return
+  remember(script)
   // SQLite needs a file to run against
   if (kind === 'sqlite' && !database()) return newDatabase(() => run(script, firstLine))
   await attempt('', async () => {
     if (!kind) return showMongo(await api.mongoRun(database(), script, firstLine))
     const report = await api.dbRun(kind, project.root, database(), script, firstLine)
     if (kind !== 'sqlite' && report.database !== null) setDatabase(report.database)
+    data.script = script
     show(report)
     await refreshSchema()
   })
@@ -321,4 +327,66 @@ export async function connectServer(details: SqlLogin) {
 export async function disconnectServer() {
   await api.mssqlDisconnect()
   Object.assign(data, { connected: false, version: '', report: null, tables: [], databases: [] })
+}
+
+// ---- history ----
+
+const HISTORY = 40
+
+/** Keep what was run, newest first, once for each different text */
+function remember(script: string) {
+  const sql = script.trim()
+  const rest = (settings.history ?? []).filter((item) => item.sql !== sql || item.engine !== engineId())
+  settings.history = [{ sql, engine: engineId(), at: Date.now() }, ...rest].slice(0, HISTORY)
+  saveSettings()
+}
+
+export function clearHistory() {
+  settings.history = []
+  saveSettings()
+}
+
+// ---- editing rows ----
+
+/** Whether this result can be edited in place, and how */
+export function editTargetFor(result: QueryResult): EditTarget | null {
+  if (!engine() || data.report?.results.length !== 1 || !data.script) return null
+  return findEditTarget(data.script, result, data.tables)
+}
+
+/** Run one change, giving back what went wrong or null */
+async function change(sql: string): Promise<string | null> {
+  const kind = engine()
+  if (!kind || data.running) return 'Wait for the running query to finish.'
+  try {
+    const report = await api.dbRun(kind, project.root, database(), sql, 1)
+    if (report.failed) return report.messages.find((message) => !message.ok)?.text ?? 'The change was not saved.'
+    return null
+  } catch (error) {
+    return String(error)
+  }
+}
+
+export async function updateCell(result: QueryResult, target: EditTarget, row: number, column: number, value: string | null) {
+  const kind = engine()!
+  const numeric = result.columns.map((one) => one.numeric)
+  let sql: string
+  try {
+    sql = updateSql(kind, target, numeric, result.rows[row], column, value)
+  } catch (error) {
+    return (error as Error).message
+  }
+  const failed = await change(sql)
+  if (!failed) result.rows[row][column] = value
+  return failed
+}
+
+export async function deleteRow(result: QueryResult, target: EditTarget, row: number) {
+  const numeric = result.columns.map((one) => one.numeric)
+  const failed = await change(deleteSql(engine()!, target, numeric, result.rows[row]))
+  if (!failed) {
+    result.rows.splice(row, 1)
+    result.total = Math.max(0, result.total - 1)
+  }
+  return failed
 }

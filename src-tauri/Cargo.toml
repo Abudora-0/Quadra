@@ -1,6 +1,6 @@
 [package]
 name = "quadra"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 
 [lib]
@@ -16,6 +16,7 @@ mysql = { version = "28.0.4", default-features = false, features = ["minimal-rus
 # SQL Server goes through the ODBC drivers Windows already has
 odbc-api = { version = "30.1.0", default-features = false, features = ["odbc_version_3_80"] }
 # SQLite is compiled in, so there is nothing to install for it
+regex = { version = "1.13", default-features = false, features = ["std", "perf", "unicode"] }
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
 # Keeps the fields of a MongoDB document in their own order

@@ -15,7 +15,7 @@
   import { showMenu } from '../ui/contextMenu.svelte'
   import Icon from '../ui/Icon.svelte'
   import LanguageIcon from '../ui/LanguageIcon.svelte'
-  import Logo from '../ui/Logo.svelte'
+  import ToolTile from '../ui/ToolTile.svelte'
 
   /** In the order of the logo's tiles */
   const tiles: { screen: Screen; title: string; text: string }[] = [
@@ -131,7 +131,7 @@
       <div class="tiles">
         {#each tiles as tile, i}
           <button class="tile" onclick={() => go(tile.screen)}>
-            <Logo only={i} size={56} />
+            <ToolTile index={i} size={56} />
             <span>
               <span class="tile-title">{tile.title}</span>
               <span class="tile-text">{tile.text}</span>

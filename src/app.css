@@ -26,6 +26,22 @@
   color-scheme: dark;
 }
 
+/* The light window. applyPalette() sets the surfaces and the accent. */
+:root[data-theme='light'] {
+  --danger: #c42b1c;
+  --text: #1a1a1a;
+  --soft: #3d3d3d;
+  --muted: #5c5c5c;
+  --syn-keyword: #c2255c;
+  --syn-type: #0b7a6b;
+  --syn-function: #0b61b8;
+  --syn-string: #3a7d0a;
+  --syn-number: #a15c00;
+  --syn-comment: #59626c;
+  --logo-cursor: #0a84d0;
+  color-scheme: light;
+}
+
 * {
   box-sizing: border-box;
 }

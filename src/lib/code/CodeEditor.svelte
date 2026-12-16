@@ -2,7 +2,8 @@
   import { EditorView } from '@codemirror/view'
   import { onMount, untrack } from 'svelte'
   import { setStopped } from '../editor/breakpoints'
-  import { getDoc, project, showCursor, type Doc } from '../project.svelte'
+  import { applyPrefsToTabs, editorPrefEffects, getDoc, project, showCursor, type Doc } from '../project.svelte'
+  import { prefs } from '../prefs.svelte'
   import { run } from '../run.svelte'
 
   let host: HTMLDivElement
@@ -34,6 +35,24 @@
       })
     }
     view.focus()
+  })
+
+  // Settings that change while a file is open
+  $effect(() => {
+    prefs.wrap
+    prefs.lint
+    const path = project.active
+    if (!view || !path) return
+    const editor = view
+    untrack(() => {
+      editor.dispatch({ effects: editorPrefEffects(path) })
+      applyPrefsToTabs()
+    })
+  })
+
+  $effect(() => {
+    prefs.fontSize
+    view?.requestMeasure()
   })
 
   // Mark the line the debugger is on, in whichever file that is

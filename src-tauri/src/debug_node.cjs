@@ -3,6 +3,61 @@
 const path = require('node:path')
 const { isMainThread, parentPort, Worker, workerData } = require('node:worker_threads')
 
+// TypeScript runs as compiled JavaScript with source maps. These turn a line of the
+// compiled code into the line of the .ts file, and back.
+const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+
+/** For each line of the compiled file, where its first piece of code came from */
+function readMap(mapFile) {
+  const map = JSON.parse(require('node:fs').readFileSync(mapFile, 'utf8'))
+  const folder = path.dirname(mapFile)
+  const sources = map.sources.map((each) => path.resolve(folder, map.sourceRoot ?? '', each))
+  let source = 0
+  let line = 0
+  let column = 0
+  return map.mappings.split(';').map((row) => {
+    let generated = 0
+    const pieces = []
+    for (const segment of row.split(',')) {
+      if (!segment) continue
+      const numbers = []
+      let shift = 0
+      let value = 0
+      for (const character of segment) {
+        const digit = BASE64.indexOf(character)
+        value += (digit & 31) << shift
+        if (digit & 32) {
+          shift += 5
+        } else {
+          numbers.push(value & 1 ? -(value >> 1) : value >> 1)
+          value = 0
+          shift = 0
+        }
+      }
+      generated += numbers[0]
+      if (numbers.length >= 4) {
+        source += numbers[1]
+        line += numbers[2]
+        column += numbers[3]
+        pieces.push({ source: sources[source], line: line + 1 })
+      }
+    }
+    return pieces[0]
+  })
+}
+
+/** Every compiled .js that has a .js.map beside it, below `folder` */
+function findMaps(folder, found = []) {
+  const fs = require('node:fs')
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+    const full = path.join(folder, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name !== 'node_modules') findMaps(full, found)
+    } else if (entry.name.endsWith('.js.map')) found.push(full)
+  }
+  return found
+}
+
 if (isMainThread) {
   const [port, token] = process.env.QUADRA_DEBUG.split(':')
   const root = process.env.QUADRA_ROOT
@@ -10,7 +65,7 @@ if (isMainThread) {
   delete process.env.QUADRA_ROOT
 
   const script = path.resolve(process.argv[2])
-  const worker = new Worker(__filename, { workerData: { port: Number(port), token, root }, execArgv: [] })
+  const worker = new Worker(__filename, { workerData: { port: Number(port), token, root, script }, execArgv: [] })
   worker.once('message', () => {
     // From here the worker must not keep a finished program alive
     worker.unref()
@@ -22,7 +77,7 @@ if (isMainThread) {
   debug(workerData)
 }
 
-async function debug({ port, token, root }) {
+async function debug({ port, token, root, script }) {
   const inspector = require('node:inspector')
   const net = require('node:net')
   const readline = require('node:readline')
@@ -36,13 +91,37 @@ async function debug({ port, token, root }) {
   const socket = net.connect(port, '127.0.0.1')
   const send = (message) => socket.write(`${JSON.stringify(message)}\n`)
 
+  // Compiled files with a source map, by their address, and where each .ts line landed
+  const compiled = new Map()
+  const landed = new Map()
+  try {
+    for (const mapFile of findMaps(path.dirname(script))) {
+      const url = pathToFileURL(mapFile.slice(0, -'.map'.length)).href
+      const lines = readMap(mapFile)
+      compiled.set(url.toLowerCase(), lines)
+      lines.forEach((piece, at) => {
+        const key = `${piece?.source.toLowerCase()}:${piece?.line}`
+        if (piece && !landed.has(key)) landed.set(key, { url, line: at })
+      })
+    }
+  } catch {
+    // Without source maps the compiled code is what gets debugged
+  }
+
+  /** A breakpoint on a .ts line goes on the compiled line it became, or the next that did */
+  function target(file, line) {
+    for (let at = line; at < line + 6; at++) {
+      const spot = landed.get(`${file.toLowerCase()}:${at}`)
+      if (spot) return { url: spot.url, lineNumber: spot.line }
+    }
+    return { url: pathToFileURL(file).href, lineNumber: line - 1 }
+  }
+
   let points = []
   async function setBreakpoints(list) {
     await Promise.all(points.map((breakpointId) => post('Debugger.removeBreakpoint', { breakpointId }).catch(() => {})))
     const set = await Promise.all(
-      list.map(({ file, line }) =>
-        post('Debugger.setBreakpointByUrl', { url: pathToFileURL(file).href, lineNumber: line - 1 }).catch(() => null),
-      ),
+      list.map(({ file, line }) => post('Debugger.setBreakpointByUrl', target(file, line)).catch(() => null)),
     )
     points = set.filter(Boolean).map((each) => each.breakpointId)
   }
@@ -74,6 +153,19 @@ async function debug({ port, token, root }) {
   const scripts = new Map()
   session.on('Debugger.scriptParsed', ({ params }) => scripts.set(params.scriptId, params.url))
 
+  /** The user's file and line for a place in running code, or null for library code */
+  function locate(url, zeroBased) {
+    const lines = compiled.get(url.toLowerCase())
+    if (lines) {
+      for (let at = zeroBased; at >= Math.max(0, zeroBased - 3); at--) {
+        const piece = lines[at]
+        if (piece && piece.source.toLowerCase().startsWith(root.toLowerCase())) return { file: piece.source, line: piece.line }
+      }
+      return null
+    }
+    return mine(url) ? { file: fileURLToPath(url), line: zeroBased + 1 } : null
+  }
+
   async function variables(frame) {
     const found = []
     for (const scope of frame.scopeChain) {
@@ -89,12 +181,12 @@ async function debug({ port, token, root }) {
   session.on('Debugger.paused', async ({ params }) => {
     const frames = []
     for (const frame of params.callFrames) {
-      const url = scripts.get(frame.location.scriptId) ?? ''
-      if (!mine(url)) continue
+      const where = locate(scripts.get(frame.location.scriptId) ?? '', frame.location.lineNumber)
+      if (!where) continue
       frames.push({
         name: frame.functionName || '(top level)',
-        file: fileURLToPath(url),
-        line: frame.location.lineNumber + 1,
+        file: where.file,
+        line: where.line,
         locals: await variables(frame),
       })
     }

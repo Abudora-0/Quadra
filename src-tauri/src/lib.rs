@@ -17,11 +17,15 @@ mod packs;
 mod paths;
 mod preview;
 mod runner;
+mod check;
+mod search;
+mod terminal;
 mod settings;
 mod snap;
 mod sql;
 mod sqlite;
 mod startup;
+mod update;
 
 use std::thread;
 use std::time::Duration;
@@ -34,6 +38,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(runner::Runner::default())
+        .manage(terminal::Terminal::default())
         .manage(preview::Preview::default())
         .manage(data::Data::default())
         .manage(mariadb::MariaDb::default())
@@ -75,9 +80,23 @@ pub fn run() {
             git::git_branches,
             git::git_switch,
             git::git_sync,
+            git::git_stash_list,
+            git::git_stash_push,
+            git::git_stash_apply,
+            git::git_stash_drop,
+            git::git_merge,
+            git::git_merge_abort,
+            git::git_conflict_text,
+            git::git_resolve,
+            git::git_clone,
             runner::send_input,
             runner::end_input,
             runner::stop_run,
+            terminal::terminal_cd,
+            terminal::terminal_run,
+            terminal::terminal_input,
+            terminal::terminal_end_input,
+            terminal::terminal_stop,
             runner::debug_step,
             extensions::list_extensions,
             extensions::set_extension,
@@ -85,6 +104,10 @@ pub fn run() {
             runner::debug_breakpoints,
             preview::start_preview,
             preview::open_in_browser,
+            check::check_run,
+            search::search_files,
+            update::check_update,
+            update::open_release_page,
             data::db_run,
             data::db_import,
             data::db_cancel,

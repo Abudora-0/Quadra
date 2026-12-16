@@ -1,6 +1,7 @@
 /** What Quadra remembers between launches, saved as data/settings.json. */
 import { isTauri } from '@tauri-apps/api/core'
 import { api, type EngineId } from './api'
+import type { Prefs } from './prefs.svelte'
 
 export interface ProjectState {
   tabs: string[]
@@ -26,6 +27,8 @@ export interface Recent {
 }
 
 interface Settings {
+  /** Choices from the Settings screen */
+  prefs?: Partial<Prefs>
   root: string
   projects: Record<string, ProjectState>
   recent: Recent[]
@@ -35,6 +38,10 @@ interface Settings {
   mongoDatabase?: string
   /** How to reach the user's SQL Server. The password is never saved. */
   mssql?: { server: string; windows: boolean; user: string; trust: boolean; database?: string }
+  /** Practice exercises solved, with when */
+  practice?: Record<string, number>
+  /** The newest queries run on the Data screen */
+  history?: { sql: string; engine: EngineId; at: number }[]
   /** Printed at the top of an exported sheet */
   student?: { course: string; name: string; regNo: string }
   /** How the last sheet was exported */

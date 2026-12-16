@@ -1,6 +1,6 @@
 /** What the Git screen shows, and everything it can do. */
-import { api, type Change, type Commit, type GitStatus } from './api'
-import { flushAll, project, refresh as reloadFiles } from './project.svelte'
+import { api, type Change, type Commit, type GitStatus, type Stash } from './api'
+import { flushAll, openProject, project, refresh as reloadFiles } from './project.svelte'
 import { ask } from './ui/prompts.svelte'
 
 export const git = $state({
@@ -10,6 +10,11 @@ export const git = $state({
   selected: null as { path: string; staged: boolean } | null,
   commit: null as string | null,
   commits: [] as Commit[],
+  stashes: [] as Stash[],
+  /** A file with clashes being settled */
+  conflict: null as { path: string; text: string } | null,
+  /** Plain news that is not an error, such as a merge that stopped */
+  notice: '',
   diff: '',
   message: '',
   /** What is being waited for, such as a push */
@@ -36,6 +41,10 @@ export async function refresh() {
     // Another folder has its own message and selection
     if (git.status?.repo !== status.repo) Object.assign(git, { selected: null, commit: null, commits: [], message: '', diff: '' })
     git.status = status
+    git.stashes = status.repo ? await api.gitStashList(status.repo) : []
+    // A merge needs a message, so offer the usual one
+    if (status.merging && !git.message) git.message = 'Merge branch'
+    if (!status.merging) git.conflict = null
     if (git.view === 'history' && status.repo) git.commits = await api.gitLog(status.repo)
     await showDiff()
   } catch (error) {
@@ -181,4 +190,96 @@ export async function createRepository() {
     git.error = String(error)
   }
   await refresh()
+}
+
+// ---- stash, merge, conflicts and clone ----
+
+export function stashChanges() {
+  ask({
+    title: 'Stash changes',
+    text: 'Puts your changes, new files too, safely aside and gives you a clean folder. Bring them back from the Stashes list.',
+    value: '',
+    confirm: 'Stash',
+    submit: async (message) => {
+      await act((repo) => api.gitStashPush(repo, message), '', true)
+      return git.error || undefined
+    },
+  })
+}
+
+export const restoreStash = (index: number) => act((repo) => api.gitStashApply(repo, index, true), '', true)
+
+export async function dropStash(stash: Stash) {
+  const sure = await ask({
+    title: 'Delete this stash?',
+    text: `"${stash.message}" and the changes in it are removed. This cannot be undone.`,
+    confirm: 'Delete',
+    danger: true,
+  })
+  if (sure) await act((repo) => api.gitStashDrop(repo, stash.index))
+}
+
+export const mergeBranch = (branch: string) =>
+  act(async (repo) => {
+    const result = await api.gitMerge(repo, branch)
+    git.notice =
+      result === 'conflicts'
+        ? `${branch} clashes with ${git.status?.branch}. Open each file marked U, settle the clashes, then commit.`
+        : `Merged ${branch} into ${git.status?.branch}.`
+  }, 'merge', true)
+
+export async function abortMerge() {
+  const sure = await ask({
+    title: 'Abort the merge?',
+    text: 'Goes back to how things were before the merge. Choices you made for the clashes are dropped.',
+    confirm: 'Abort merge',
+    danger: true,
+  })
+  if (sure) {
+    git.conflict = null
+    git.message = ''
+    await act((repo) => api.gitMergeAbort(repo), '', true)
+  }
+}
+
+export async function openConflict(path: string) {
+  const repo = git.status?.repo
+  if (!repo) return
+  try {
+    git.conflict = { path, text: await api.gitConflictText(repo, path) }
+  } catch (error) {
+    git.error = String(error)
+  }
+}
+
+export async function saveConflict(text: string) {
+  const path = git.conflict?.path
+  if (!path) return
+  git.conflict = null
+  await act((repo) => api.gitResolve(repo, path, text), '', true)
+}
+
+export function cloneRepository() {
+  let address = ''
+  ask({
+    title: 'Clone a repository',
+    text: 'Paste the web address of a repository. It is copied into a new project in the projects folder.',
+    value: '',
+    confirm: 'Clone',
+    submit: async (value) => {
+      address = value.trim()
+      if (!/^(https?:\/\/|ssh:\/\/|git@)\S+$/i.test(address)) return 'Paste an address that starts with https://'
+    },
+  }).then(async (accepted) => {
+    if (!accepted) return
+    Object.assign(git, { busy: 'clone', error: '', notice: '' })
+    try {
+      await openProject(await api.gitClone(address))
+    } catch (error) {
+      git.error = String(error)
+    } finally {
+      git.busy = ''
+      await refresh()
+    }
+  })
 }

@@ -1,8 +1,8 @@
 import { languages, toolThemes, type Palette } from './theme/themes'
 
-export type Screen = 'home' | 'code' | 'data' | 'diagrams' | 'preview' | 'git' | 'packs'
+export type Screen = 'home' | 'code' | 'data' | 'diagrams' | 'preview' | 'git' | 'packs' | 'practice' | 'settings'
 
-/** Order matches the rail and the Ctrl+1 to Ctrl+6 shortcuts. */
+/** Order matches the rail and the Ctrl+1 to Ctrl+7 shortcuts. */
 export const tools: { screen: Screen; label: string; icon: string }[] = [
   { screen: 'code', label: 'Code', icon: 'code' },
   { screen: 'data', label: 'Databases', icon: 'database' },
@@ -10,6 +10,7 @@ export const tools: { screen: Screen; label: string; icon: string }[] = [
   { screen: 'preview', label: 'Live preview', icon: 'window' },
   { screen: 'git', label: 'Git', icon: 'branch' },
   { screen: 'packs', label: 'Packs', icon: 'box' },
+  { screen: 'practice', label: 'Practice', icon: 'practice' },
 ]
 
 const LANGUAGE_KEY = 'quadra.language'
@@ -45,6 +46,8 @@ export function currentPalette(): Palette {
       return toolThemes.preview
     case 'git':
       return toolThemes.git
+    case 'practice':
+      return toolThemes.practice
     default:
       return toolThemes.home
   }

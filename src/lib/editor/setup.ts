@@ -17,6 +17,8 @@ import { sql } from '@codemirror/lang-sql'
 import {
   bracketMatching,
   ensureSyntaxTree,
+  foldGutter,
+  foldKeymap,
   HighlightStyle,
   indentOnInput,
   indentUnit,
@@ -26,7 +28,7 @@ import {
 } from '@codemirror/language'
 import { csharp } from '@codemirror/legacy-modes/mode/clike'
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
-import { EditorState, type Extension } from '@codemirror/state'
+import { Compartment, EditorState, type Extension } from '@codemirror/state'
 import {
   drawSelection,
   EditorView,
@@ -39,7 +41,18 @@ import {
 import { highlightTree, tagHighlighter, tags as t } from '@lezer/highlight'
 import { extensionSnippets, cHelp, cppHelp, csharpHelp, javaHelp, javascriptHelp, mongoHelp, phpHelp, pythonHelp, sqlHelp, words } from './complete'
 import { breakpoints, canDebug } from './breakpoints'
+import { prefs } from '../prefs.svelte'
+import { tidy } from './format'
+import { canLint, lintExtension } from './lint'
+import { streamLanguage } from './modes'
 import { snippets } from './snippets'
+
+/** Switches that change while a file is open, so they live in compartments */
+export const wrapping = new Compartment()
+export const linting = new Compartment()
+
+export const wrapExtension = () => (prefs.wrap ? EditorView.lineWrapping : [])
+export const lintFor = (path: string) => (prefs.lint && canLint(path) ? lintExtension : [])
 
 function language(path: string): Extension[] {
   switch (path.split('.').pop()?.toLowerCase()) {
@@ -76,8 +89,10 @@ function language(path: string): Extension[] {
     // MongoDB shell scripts are JavaScript
     case 'mongodb':
       return [javascript(), javascriptHelp(), mongoHelp, words]
-    default:
-      return [words]
+    default: {
+      const other = streamLanguage(path)
+      return other ? [other, words] : [words]
+    }
   }
 }
 
@@ -130,9 +145,9 @@ export function colouredLines(path: string, text: string): Span[][] {
 
 const theme = EditorView.theme(
   {
-    '&': { height: '100%', backgroundColor: 'var(--editor)', color: 'var(--text)', fontSize: '14px' },
+    '&': { height: '100%', backgroundColor: 'var(--editor)', color: 'var(--text)', fontSize: 'var(--editor-size, 14px)' },
     '&.cm-focused': { outline: 'none' },
-    '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '24px' },
+    '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: 'calc(var(--editor-size, 14px) * 1.72)' },
     '.cm-content': { padding: '14px 0', caretColor: 'var(--accent)' },
     '.cm-line': { padding: '0 12px' },
     '.cm-gutters': { backgroundColor: 'var(--editor)', color: 'var(--syn-comment)', border: 'none' },
@@ -141,6 +156,27 @@ const theme = EditorView.theme(
       backgroundColor: 'color-mix(in srgb, var(--raised) 60%, transparent)',
     },
     '.cm-cursor': { borderLeft: '2px solid var(--accent)' },
+    '.cm-foldGutter': { width: '18px' },
+    '.cm-foldGutter .cm-gutterElement': { display: 'grid', placeItems: 'center', cursor: 'pointer', color: 'var(--muted)' },
+    '.cm-foldGutter .fold': { display: 'grid', opacity: '0', transition: 'opacity 0.1s' },
+    '.cm-gutters:hover .cm-foldGutter .fold, .cm-foldGutter .fold.closed': { opacity: '1' },
+    '.cm-foldGutter .fold svg': { width: '14px', height: '14px', fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round' },
+    '.cm-foldPlaceholder': {
+      margin: '0 4px',
+      padding: '0 8px',
+      borderRadius: '6px',
+      border: '1px solid var(--border-strong)',
+      backgroundColor: 'var(--raised)',
+      color: 'var(--muted)',
+    },
+    '.cm-lintRange-error': {
+      backgroundImage: 'none',
+      textDecoration: 'underline wavy var(--danger)',
+      textUnderlineOffset: '4px',
+    },
+    '.cm-tooltip-lint': { padding: '2px 0' },
+    '.cm-diagnostic': { padding: '6px 12px', fontFamily: 'var(--ui)', fontSize: '13px', borderLeft: 'none' },
+    '.cm-diagnostic-error': { color: 'var(--danger)' },
     '.cm-breakpoints': { minWidth: '20px', cursor: 'pointer' },
     '.cm-breakpoints .cm-gutterElement': { display: 'grid', placeItems: 'center', paddingLeft: '6px' },
     '.cm-breakpoints .cm-gutterElement:hover:empty::after': {
@@ -226,6 +262,7 @@ export function createState(
   text: string,
   onUpdate: (state: EditorState, changed: boolean) => void,
   stops: number[] = [],
+  onSave?: () => void,
 ): EditorState {
   const spaces = tabSize(path)
   return EditorState.create({
@@ -234,6 +271,15 @@ export function createState(
       // Left of the line numbers, where other editors have it
       canDebug(path) ? breakpoints(stops) : [],
       lineNumbers(),
+      foldGutter({
+        markerDOM(open) {
+          const mark = document.createElement('span')
+          mark.className = open ? 'fold open' : 'fold closed'
+          mark.title = open ? 'Fold' : 'Unfold'
+          mark.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${open ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6'}"/></svg>`
+          return mark
+        },
+      }),
       highlightActiveLineGutter(),
       highlightSpecialChars(),
       history(),
@@ -260,7 +306,20 @@ export function createState(
       }),
       indentUnit.of(' '.repeat(spaces)),
       EditorState.tabSize.of(spaces),
+      wrapping.of(wrapExtension()),
+      linting.of(lintFor(path)),
       keymap.of([
+        {
+          key: 'Mod-s',
+          run(view) {
+            if (!onSave) return false
+            if (prefs.formatOnSave) tidy(view, path)
+            onSave()
+            return true
+          },
+        },
+        { key: 'Shift-Alt-f', run: (view) => (tidy(view, path), true) },
+        ...foldKeymap,
         ...closeBracketsKeymap,
         ...defaultKeymap,
         ...searchKeymap,

@@ -1,6 +1,7 @@
 /** What the extensions folder adds: snippets, templates and run commands. */
 import { api, type Extension } from './api'
 import { snippetsFrom } from './editor/complete'
+import { syntaxFrom } from './editor/modes'
 
 export const extensions = $state({ folder: '', items: [] as Extension[], error: '' })
 
@@ -14,6 +15,12 @@ export function runnerFor(path: string | null) {
     .flatMap((item) => item.runners)
     .find((runner) => runner.extensions.some((each) => each.toLowerCase() === extension))
 }
+
+syntaxFrom((extension) =>
+  enabled()
+    .flatMap((item) => item.languages)
+    .find((language) => language.extensions.some((each) => each.toLowerCase() === extension))?.syntax,
+)
 
 snippetsFrom((extension) => enabled().flatMap((item) => item.snippets[extension] ?? []))
 

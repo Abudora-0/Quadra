@@ -23,7 +23,9 @@
     runEditor,
     stop,
   } from '../data.svelte'
+  import ChartView from '../data/ChartView.svelte'
   import ConnectDialog from '../data/ConnectDialog.svelte'
+  import QueryHistory from '../data/QueryHistory.svelte'
   import DocumentView from '../data/DocumentView.svelte'
   import ResultGrid from '../data/ResultGrid.svelte'
   import SchemaView from '../data/SchemaView.svelte'
@@ -38,6 +40,7 @@
   import { settings } from '../settings.svelte'
 
   let ready = $state(false)
+  let history = $state(false)
 
   const files = $derived(queryFiles())
   const editing = $derived(project.active && isQueryFile(project.active) ? project.active : null)
@@ -46,8 +49,16 @@
   const missing = $derived(!!packs.overview && needsPack())
   const unready = $derived(missing || needsLogin())
   const result = $derived(data.report?.results[data.result])
+  // A chart needs a table of rows with at least one number column
+  const chartable = $derived(!!result && !('docs' in result) && result.rows.length > 0 && result.columns.some((column) => column.numeric))
   // MongoDB has no schema to show
-  const views = $derived((['result', 'messages', 'schema'] as const).filter((view) => !mongo || view !== 'schema'))
+  const views = $derived(
+    (['result', 'chart', 'messages', 'schema'] as const).filter((view) => (!mongo || view !== 'schema') && (view !== 'chart' || chartable)),
+  )
+
+  $effect(() => {
+    if (data.tab === 'chart' && !chartable) data.tab = 'result'
+  })
   const about = $derived(
     {
       sqlite: 'SQLite, built in',
@@ -143,6 +154,7 @@
   {/snippet}
 
   {#snippet actions()}
+    <button class="btn" onclick={() => (history = true)} title="Queries you ran before">History</button>
     <button class="btn" disabled={!editing || unready || data.running || !project.selected} onclick={runEditor}>
       Run selection
     </button>
@@ -218,7 +230,7 @@
               {#if data.busy || data.running}
                 <span role="status">{data.busy || 'Running'}</span>
               {:else if data.report && data.tab !== 'schema'}
-                {#if data.tab === 'result' && data.report.results.length > 1}
+                {#if (data.tab === 'result' || data.tab === 'chart') && data.report.results.length > 1}
                   <div class="picker" role="group" aria-label="Result sets">
                     {#each data.report.results as _, i}
                       <button aria-pressed={i === data.result} onclick={() => (data.result = i)}>{i + 1}</button>
@@ -237,6 +249,10 @@
             <SchemaView tables={data.tables} />
           {:else if !data.report}
             <p class="hint">Press F5 to run the file, or select part of it first.</p>
+          {:else if data.tab === 'chart' && result && !('docs' in result)}
+            {#key result}
+              <ChartView {result} />
+            {/key}
           {:else if data.tab !== 'messages'}
             {#if result}
               {#key result}
@@ -271,6 +287,7 @@
 </ToolFrame>
 
 <ConnectDialog />
+<QueryHistory bind:open={history} />
 
 <style>
   main {

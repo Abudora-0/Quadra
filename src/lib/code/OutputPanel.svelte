@@ -1,14 +1,17 @@
 <script lang="ts">
   import Icon from '../ui/Icon.svelte'
+  import { linkify, projectFiles, type Piece } from './links'
   import { cancelInstall, megabytes, packInfo, packs, packStatus } from '../packs.svelte'
   import { openFile, project } from '../project.svelte'
   import { clearOutput, endInput, installAndRun, missingPacks, output, useFoundAndRun, outputText, run, send } from '../run.svelte'
   import { projectState, saveSettings } from '../settings.svelte'
   import { ask } from '../ui/prompts.svelte'
+  import { terminal } from '../terminal.svelte'
+  import TerminalPanel from './TerminalPanel.svelte'
 
   let { onexport }: { onexport: () => void } = $props()
 
-  let tab = $state<'output' | 'input' | 'problems'>('output')
+  let tab = $state<'output' | 'input' | 'problems' | 'terminal'>('output')
   let line = $state('')
   let copied = $state(false)
   let box = $state<HTMLDivElement>()
@@ -17,6 +20,17 @@
   let wasRunning = false
 
   const segments = $derived(output())
+  const files = $derived(projectFiles(project.tree))
+  // Only a segment that changed is looked at again
+  const cache = new WeakMap<object, { files: string[]; pieces: Piece[] }>()
+  function pieces(segment: { kind: string; text: string }): Piece[] {
+    if (segment.kind !== 'err' && segment.kind !== 'out') return [{ text: segment.text }]
+    const known = cache.get(segment)
+    if (known?.files === files) return known.pieces
+    const made = linkify(segment.text, files)
+    cache.set(segment, { files, pieces: made })
+    return made
+  }
   const saved = $derived(project.active ? (projectState(project.root).inputs[project.active] ?? '') : '')
   const named = $derived(project.active ? (projectState(project.root).namedInputs?.[project.active] ?? []) : [])
   const progress = $derived(packs.progress)
@@ -36,6 +50,11 @@
   $effect(() => {
     segments
     if (box && follow) box.scrollTop = box.scrollHeight
+  })
+
+  // Ctrl+` asks for the terminal
+  $effect(() => {
+    if (terminal.wake) tab = 'terminal'
   })
 
   $effect(() => {
@@ -115,6 +134,7 @@
       <button role="tab" aria-selected={tab === 'problems'} onclick={() => (tab = 'problems')}>
         Problems {run.problems.length}
       </button>
+      <button role="tab" aria-selected={tab === 'terminal'} onclick={() => (tab = 'terminal')}>Terminal</button>
     </div>
     <div class="tools">
       <button disabled={!segments.length || run.running} onclick={clearOutput}>Clear</button>
@@ -182,7 +202,7 @@
           {/if}
         </div>
       {:else if segments.length}
-        <pre>{#each segments as segment (segment.id)}<span class={segment.kind}>{segment.text}</span>{/each}</pre>
+        <pre>{#each segments as segment (segment.id)}<span class={segment.kind}>{#each pieces(segment) as piece}{#if piece.path}<button class="link" title="Open {piece.path}, line {piece.line}" onclick={() => openFile(piece.path!, piece.line)}>{piece.text}</button>{:else}{piece.text}{/if}{/each}</span>{/each}</pre>
       {:else}
         <p class="hint">
           {webPage
@@ -222,6 +242,8 @@
         <p class="hint">Open a file to save input for it.</p>
       {/if}
     </div>
+  {:else if tab === 'terminal'}
+    <TerminalPanel />
   {:else}
     <div class="console">
       {#each run.problems as problem}
@@ -235,6 +257,7 @@
     </div>
   {/if}
 
+  {#if tab !== 'terminal'}
   <form onsubmit={submit}>
     <label for="stdin">STDIN</label>
     <input
@@ -251,6 +274,7 @@
       End input
     </button>
   </form>
+  {/if}
 </section>
 
 <style>
@@ -481,5 +505,21 @@
     border: 1px solid var(--border-strong);
     background: var(--bg);
     font: 13px var(--mono);
+  }
+  /* A file and line in the output opens in the editor */
+  .link {
+    all: unset;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    color: var(--accent);
+    text-decoration-color: var(--accent);
+  }
+  .link:focus-visible {
+    outline: 2px solid var(--accent);
+    border-radius: 3px;
   }
 </style>

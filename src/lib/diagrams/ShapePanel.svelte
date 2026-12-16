@@ -57,7 +57,9 @@
 <p>
   {type === 'seq'
     ? 'Pick one lifeline, Shift click another, then choose a message.'
-    : 'Drag from the arrows around a shape, or Shift click two and pick a connector.'}
+    : type === 'mind'
+      ? 'Drag from the arrows around a topic to grow a branch.'
+      : 'Drag from the arrows around a shape, or Shift click two and pick a connector.'}
 </p>
 
 {#if type === 'er'}

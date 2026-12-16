@@ -7,7 +7,7 @@ import { paint } from './boxes'
 import { swatches, type ExportFormat } from './catalog'
 import { styleOf } from './cells'
 import { applyTheme } from './setup'
-import { dark, light } from './theme'
+import { dark, light, screen } from './theme'
 
 const MARGIN = 24
 const LARGEST = 8000
@@ -49,7 +49,7 @@ function toSvg(model: any, forPaper: boolean) {
       height: parseFloat(svg.getAttribute('height')!),
     }
   } finally {
-    paint.theme = dark
+    paint.theme = screen
     copy.destroy()
     holder.remove()
   }

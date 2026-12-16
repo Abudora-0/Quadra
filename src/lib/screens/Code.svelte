@@ -7,6 +7,9 @@
   import { canDebug } from '../editor/breakpoints'
   import ExportDialog from '../code/ExportDialog.svelte'
   import FileTree from '../code/FileTree.svelte'
+  import FindDialog from '../code/FindDialog.svelte'
+  import { terminal } from '../terminal.svelte'
+  import { finder, openFinder } from '../code/finder.svelte'
   import OutputPanel from '../code/OutputPanel.svelte'
   import ToolFrame from '../frame/ToolFrame.svelte'
   import { app, go, setLanguage } from '../nav.svelte'
@@ -69,7 +72,7 @@
   }
 
   function shortcuts(e: KeyboardEvent) {
-    if (dialog.question || exporting) return
+    if (dialog.question || exporting || finder.mode) return
     const key = e.key.toLowerCase()
     if (e.key === 'F5') {
       if (e.shiftKey) stop()
@@ -81,6 +84,9 @@
     else if (!e.ctrlKey || e.altKey) return
     else if (key === 'tab') step(e.shiftKey ? -1 : 1)
     else if (key === 's') flushAll()
+    else if (key === '`') terminal.wake++
+    else if (key === 'p' && !e.shiftKey && hasProject()) openFinder('files')
+    else if (key === 'f' && e.shiftKey && hasProject()) openFinder('search')
     else if (key === 'n' && hasProject()) newFile()
     else if (key === 'o') chooseFolder()
     else if (key === 'w' && project.active) closeTab(project.active)
@@ -111,7 +117,7 @@
       aria-label="Debug"
       disabled={!debuggable || run.running}
       onclick={debug}
-      title={debuggable ? 'Debug: run with breakpoints and step through (F6)' : 'Python, JavaScript, C and C++ files can be debugged'}
+      title={debuggable ? 'Debug: run with breakpoints and step through (F6)' : 'Python, JavaScript, TypeScript, C and C++ files can be debugged'}
     >
       <Icon name="bug" size={17} />
     </button>
@@ -151,6 +157,7 @@
   </aside>
 
   <main>
+    <FindDialog />
     <div class="tabs" role="tablist" aria-label="Open files">
       {#each project.tabs as path (path)}
         <div class="tab" class:current={path === project.active}>

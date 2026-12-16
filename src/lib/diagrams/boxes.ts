@@ -3,10 +3,10 @@
  * and this shape draws the name, fields and key tags from it.
  */
 import type { Box } from './catalog'
-import { dark } from './theme'
+import { screen } from './theme'
 
 /** Swapped while rendering an export for paper */
-export const paint = { theme: dark }
+export const paint = { theme: screen }
 
 const LINE = 22
 const PADDING = 12

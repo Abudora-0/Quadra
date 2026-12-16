@@ -7,7 +7,9 @@
   function adds(item: Extension) {
     const snippets = Object.values(item.snippets).reduce((total, list) => total + list.length, 0)
     const count = (n: number, word: string) => (n ? `${n} ${word}${n > 1 ? 's' : ''}` : '')
-    return [count(snippets, 'snippet'), count(item.templates.length, 'template')].filter(Boolean).join(', ')
+    return [count(snippets, 'snippet'), count(item.templates.length, 'template'), count(item.languages.length, 'language colouring')]
+      .filter(Boolean)
+      .join(', ')
   }
   const commands = (item: Extension) =>
     item.runners.flatMap((runner) =>

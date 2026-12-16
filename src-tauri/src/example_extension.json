@@ -25,6 +25,13 @@
       }
     }
   ],
+  "languages": [
+    {
+      "name": "Settings files",
+      "extensions": ["conf"],
+      "syntax": "properties"
+    }
+  ],
   "runners": [
     {
       "name": "Batch file",

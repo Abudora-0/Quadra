@@ -182,7 +182,61 @@ function sequence(model: any, height: (edge: any) => number) {
   return lines.join('\n')
 }
 
+function stateDiagram(model: any) {
+  const { vertices, edges } = allCells(model)
+  const ids = new Map(vertices.map((cell, i) => [cell, `s${i + 1}`]))
+  const kindOf = (cell: any) => styleOf(cell).kind
+  const lines = ['stateDiagram-v2']
+  for (const cell of vertices) {
+    const id = ids.get(cell)!
+    const kind = kindOf(cell)
+    if (kind === 'choice' || kind === 'fork') lines.push(`  state ${id} <<${kind}>>`)
+    else if (kind !== 'initial' && kind !== 'final') lines.push(`  state ${quoted(labelOf(cell) || ' ')} as ${id}`)
+  }
+  // Start and end are drawn in Mermaid as [*], whichever way the arrow runs
+  const end = (cell: any) => (['initial', 'final'].includes(kindOf(cell)) ? '[*]' : ids.get(cell))
+  for (const edge of edges) {
+    const from = end(edge.source)
+    const to = end(edge.target)
+    if (!from || !to) continue
+    const label = labelOf(edge).replace(/\n/g, ' ')
+    lines.push(`  ${from} --> ${to}${label ? ` : ${label}` : ''}`)
+  }
+  return lines.join('\n')
+}
+
+/** What mind map text may hold: Mermaid reads brackets and quotes in it as shapes */
+const topic = (text: string) => text.replace(/\s+/g, ' ').replace(/[()[\]{}"]/g, ' ').trim() || 'Topic'
+
+function mindMap(model: any) {
+  const { vertices, edges } = allCells(model)
+  const children = new Map<any, any[]>(vertices.map((cell) => [cell, []]))
+  const hasParent = new Set<any>()
+  for (const edge of edges) {
+    if (!children.has(edge.source) || !children.has(edge.target) || hasParent.has(edge.target)) continue
+    children.get(edge.source)!.push(edge.target)
+    hasParent.add(edge.target)
+  }
+  // Mermaid allows one root, so any further ones hang from the first
+  const roots = vertices.filter((cell) => !hasParent.has(cell)).sort(byPosition)
+  if (!roots.length) return 'mindmap'
+  const lines = ['mindmap']
+  const seen = new Set<any>()
+  const write = (cell: any, depth: number) => {
+    if (seen.has(cell)) return
+    seen.add(cell)
+    const text = topic(labelOf(cell))
+    lines.push(`${'  '.repeat(depth + 1)}${depth === 0 ? `root((${text}))` : text}`)
+    for (const child of children.get(cell)!.sort((a, b) => a.geometry.y - b.geometry.y)) write(child, depth + 1)
+  }
+  write(roots[0], 0)
+  for (const other of roots.slice(1)) write(other, 1)
+  return lines.join('\n')
+}
+
 export function toMermaid(model: any, type: DiagramType, direction: string, height: (edge: any) => number) {
+  if (type === 'state') return stateDiagram(model)
+  if (type === 'mind') return mindMap(model)
   if (type === 'flow' || type === 'dfd' || type === 'ucd') return flowchart(model, direction, type)
   if (type === 'er') return erDiagram(model)
   if (type === 'class') return classDiagram(model)
@@ -199,6 +253,9 @@ const openings: Partial<Record<DiagramType, { pattern: RegExp; example: string }
   seq: { pattern: /^sequenceDiagram\b/, example: 'sequenceDiagram' },
   dfd: { pattern: /^(flowchart|graph)\b/, example: 'flowchart LR' },
   ucd: { pattern: /^(flowchart|graph)\b/, example: 'flowchart LR' },
+  state: { pattern: /^stateDiagram(-v2)?\b/, example: 'stateDiagram-v2' },
+  mind: { pattern: /^mindmap\b/, example: 'mindmap' },
+  gantt: { pattern: /^gantt\b/, example: 'gantt' },
 }
 
 const THEMED = ['fillColor', 'strokeColor', 'fontColor', 'fontFamily', 'fontSize', 'swimlaneFillColor', 'labelBackgroundColor', 'lifelineColor']
@@ -273,6 +330,8 @@ function importedLink(style: Record<string, string>, type: DiagramType, label: s
     return ['association', false]
   }
   if (type === 'dfd') return ['data', false]
+  if (type === 'state') return ['transition', false]
+  if (type === 'mind') return ['branch', false]
   if (type === 'ucd') {
     if (end === 'none') return ['uses', false]
     if (!dashed) return ['general', false]
@@ -402,6 +461,54 @@ function adoptLabels(model: any) {
   }
 }
 
+/** Which of our state shapes an imported node is */
+function stateShape(style: Record<string, string>, cell: any) {
+  if (style.shape === 'rhombus') return 'choice'
+  if (style.centerRadius) return 'final'
+  if (style.shape === 'ellipse') return 'initial'
+  return cell.geometry.width > cell.geometry.height * 3 && cell.geometry.height < 16 ? 'fork' : 'state'
+}
+
+/** Our mind map shape for a node, and its text without the converter's wrapper */
+function topicShape(cell: any, style: Record<string, string>) {
+  const text = labelOf(cell)
+  restyle(cell, style.shape === 'ellipse' ? 'central' : 'topic')
+  cell.value = mxUtils.htmlEntities(text)
+}
+
+/** The converter lays out tiny boxes, ours are bigger, so push the centres apart */
+function scatter(model: any, across: number, down: number) {
+  const layer = model.getRoot().getChildAt(0)
+  for (const cell of childrenOf(layer).filter((each) => each.vertex)) {
+    const g = cell.geometry.clone()
+    const x = (g.x + g.width / 2) * across
+    const y = (g.y + g.height / 2) * down
+    g.x = x - g.width / 2
+    g.y = y - g.height / 2
+    cell.geometry = g
+  }
+}
+
+/** The converter labels every day on the axis, which runs together. Keep the ones that fit. */
+function thinDates(model: any) {
+  const dates = childrenOf(model.getRoot().getChildAt(0))
+    .filter((cell) => cell.vertex && /^\d{4}-\d{2}-\d{2}$/.test(labelOf(cell)))
+    .sort(byPosition)
+  let kept = -Infinity
+  for (const cell of dates) {
+    if (cell.geometry.x - kept >= 80) kept = cell.geometry.x
+    else model.remove(cell)
+  }
+}
+
+/** The converter writes colours as light-dark(light, dark). Pick the one for this window. */
+function pickColours(style: string) {
+  const light = document.documentElement.dataset.theme === 'light'
+  return style
+    .replace(/light-dark\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)/g, (_, a, b) => (light ? a : b))
+    .replace(/fontFamily=[^;]*;?/, '')
+}
+
 /** A model holding what the code describes. Throws with a readable message. */
 export function fromMermaid(code: string, type: DiagramType) {
   const opening = openings[type]!
@@ -420,6 +527,7 @@ export function fromMermaid(code: string, type: DiagramType) {
 
   const visit = (cell: any) => {
     const style = styleOf(cell)
+    if (cell.edge && type === 'gantt') return
     if (cell.edge) {
       if (type !== 'seq') relink(cell, type)
       else {
@@ -428,10 +536,20 @@ export function fromMermaid(code: string, type: DiagramType) {
         cell.style = `${themed(cell.style)};link=${id};`
       }
     } else if (cell.vertex) {
+      if (type === 'gantt') {
+        cell.style = pickColours(cell.style ?? '')
+        return
+      }
       if (type === 'er' && style.shape === 'table') return asBox(cell, entity(cell))
       if (type === 'class' && style.shape === 'swimlane') return asBox(cell, umlClass(cell))
       const known = type === 'flow' ? flowShape(style) : null
-      if (type === 'dfd') restyle(cell, dfdShape(style))
+      if (type === 'state') {
+        const id = stateShape(style, cell)
+        const text = labelOf(cell).replace(/^"|"$/g, '')
+        restyle(cell, id)
+        cell.value = id === 'state' ? mxUtils.htmlEntities(text) : ''
+      } else if (type === 'mind') topicShape(cell, style)
+      else if (type === 'dfd') restyle(cell, dfdShape(style))
       else if (type === 'ucd') restyle(cell, useCaseShape(cell, style))
       else cell.style = known ? findShape(known)!.style : themed(cell.style ?? '')
       // Lifelines look like the ones dragged from the panel: one head, dashed line
@@ -445,7 +563,10 @@ export function fromMermaid(code: string, type: DiagramType) {
     throw new Error('Nothing here can be drawn yet, check the code')
   }
   childrenOf(model.getRoot()).forEach((layer) => childrenOf(layer).slice().forEach(visit))
-  if (type === 'er' || type === 'class') spread(model)
+  if (type === 'gantt') thinDates(model)
+  if (type === 'state') scatter(model, 2.6, 1.7)
+  if (type === 'mind') scatter(model, 2.2, 1.9)
+  if (type === 'er' || type === 'class' || type === 'state' || type === 'mind') spread(model)
   if (type === 'seq') adoptLabels(model)
   return model
 }

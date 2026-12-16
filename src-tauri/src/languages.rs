@@ -53,8 +53,8 @@ pub fn plan(script: &Path, build: &Path, debug: bool) -> Result<Vec<Step>, Strin
     let stem = script.file_stem().ok_or("That is not a file.")?.to_string_lossy().into_owned();
     let extension = script.extension().unwrap_or_default().to_string_lossy().to_lowercase();
 
-    if debug && !matches!(extension.as_str(), "py" | "js" | "mjs" | "cjs" | "c" | "cpp" | "cc" | "cxx") {
-        return Err("Quadra can debug Python, JavaScript, C and C++.".into());
+    if debug && !matches!(extension.as_str(), "py" | "js" | "mjs" | "cjs" | "ts" | "c" | "cpp" | "cc" | "cxx") {
+        return Err("Quadra can debug Python, JavaScript, TypeScript, C and C++.".into());
     }
     let helper = |name: &str, source: &str| {
         let path = build.join(name);
@@ -208,8 +208,11 @@ pub fn plan(script: &Path, build: &Path, debug: bool) -> Result<Vec<Step>, Strin
             run.current_dir(folder)
                 // The compiled file lives elsewhere, packages are still the project's
                 .env("NODE_PATH", folder.join("node_modules"))
-                .arg("--enable-source-maps")
-                .arg(build.join(format!("{stem}.js")));
+                .arg("--enable-source-maps");
+            if debug {
+                run.arg(helper("quadra_debug.cjs", DEBUG_NODE)?);
+            }
+            run.arg(build.join(format!("{stem}.js")));
             vec![Step::new(compile), Step::new(run)]
         }
 

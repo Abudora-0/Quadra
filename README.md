@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="site/favicon.svg" width="96" alt="Quadra logo: four tiles for code, data, diagrams and live preview">
+<img src="site/favicon.svg" width="96" alt="Quadra logo: a Q ring with a text cursor as its tail">
 
 # Quadra
 
@@ -32,12 +32,13 @@ The app itself is about 7 MB to download. Compilers and database servers are sep
 
 | Tool | What it does |
 | --- | --- |
-| Code | Python, C, C++, C#, Java, JavaScript, TypeScript and PHP, with live output, saved inputs, Stop, completion, starter templates and autosave |
-| Debugger | Breakpoints, stepping, variables and the call stack for Python, JavaScript, C and C++ |
-| Data | SQLite built in, MySQL practice on MariaDB, MongoDB, and connections to a SQL Server you already have. Practice databases, `.sql` import and CSV export |
-| Diagrams | Flowchart, UML class, sequence, ER, data flow and use case, by dragging shapes or writing Mermaid (PlantUML for class, sequence, ER and use case). It can draw the ER diagram of an open database |
+| Code | Python, C, C++, C#, Java, JavaScript, TypeScript and PHP, with live output, saved inputs, Stop, completion, folding, error underlines, tidy on save, search across files (Ctrl+Shift+F), quick open (Ctrl+P), a built-in terminal and autosave |
+| Debugger | Breakpoints, stepping, variables and the call stack for Python, JavaScript, TypeScript, C and C++ |
+| Data | SQLite built in, MySQL practice on MariaDB, MongoDB, and connections to a SQL Server you already have. Practice databases, `.sql` import, CSV export, editing rows in the grid, query history and a quick chart of any result |
+| Diagrams | Flowchart, UML class, sequence, ER, data flow, use case, state, mind map and Gantt, by dragging shapes or writing Mermaid or PlantUML. It can draw the ER diagram of an open database |
 | Live preview | HTML, CSS, JavaScript, PHP and EJS pages that reload as you type, at desktop, tablet and phone widths, with a console |
-| Git | Changes, diffs, commits, history, branches, pull and push, using the Git installed on your PC |
+| Git | Changes, diffs, commits, history, branches, merge with a simple conflict view, stash, clone, pull and push, using the Git installed on your PC |
+| Practice | 17 small exercises in Python and JavaScript that run your program on test inputs and show what passed |
 
 Code and output can be exported together as PNG, PDF or SVG, with your name and registration number at the top and a light look for printing. Each language also has its own accent colour on a matte black window.
 

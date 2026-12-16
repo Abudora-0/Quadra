@@ -14,7 +14,7 @@
 <header data-tauri-drag-region>
   <button class="brand" aria-label="Home" title="Home (Ctrl+0)" onclick={() => go('home')}>
     <Logo />
-    <span>Quadra</span>
+    <span class="word">quadra</span>
   </button>
   <div class="center" data-tauri-drag-region>{@render center?.()}</div>
   <div class="actions" data-tauri-drag-region>{@render actions?.()}</div>
@@ -39,13 +39,17 @@
     padding: 0 8px 0 6px;
     border: 0;
     background: transparent;
-    font-weight: 700;
+  }
+  /* The name is set in the editor font, like a prompt */
+  .word {
+    font-family: var(--mono);
+    font-weight: 600;
     font-size: 17px;
-    letter-spacing: 0.2px;
+    letter-spacing: -0.4px;
   }
   /* The logo alone on a narrow window, so the screen's own controls fit */
   @media (max-width: 1200px) {
-    .brand span {
+    .brand .word {
       display: none;
     }
   }

@@ -2603,11 +2603,12 @@ dependencies = [
 
 [[package]]
 name = "quadra"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "mysql",
  "odbc-api",
+ "regex",
  "rusqlite",
  "serde",
  "serde_json",

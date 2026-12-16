@@ -141,7 +141,7 @@ Syntax colours (all themes): keyword #FF9AB3, type and builtin #9FE3D6, function
 
 Language icons: use an open icon set (Devicon or Simple Icons) in the real app. The mockups used plain colour dots.
 
-Logo: four tiles in a 2 by 2 grid. Code (lime rounded square, top left), Data (sky circle, top right), Diagrams (mint circle, bottom left), Live preview (pale rounded square, bottom right). Wordmark is the single word Quadra in Familjen Grotesk bold. Light-background tones: #7BA515, #2F86C8, #23A58B, #7E9A93. One-colour version uses #DDEBE6 for all four tiles.
+Logo (updated 2026-12-16): a Q ring whose tail is a text cursor block. Ring #F2F2F3 on dark (follows the text colour in the app), cursor #60CDFF. Wordmark is the lowercase word quadra in Spline Sans Mono semibold. The four tool tiles (blue Code, violet Data, amber Diagrams, coral Live preview) remain as the tool icons on the Home screen. Source: src/lib/ui/mark.ts.
 
 <svg viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">
   <rect x="1" y="1" width="12" height="12" rx="4" fill="#C8F25A"/>
