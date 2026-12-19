@@ -4,7 +4,7 @@
   import { allFiles, flushAll, openFile, project } from '../project.svelte'
   import { languageFor } from '../theme/themes'
   import Icon from '../ui/Icon.svelte'
-  import LanguageIcon from '../ui/LanguageIcon.svelte'
+  import FileIcon from '../ui/FileIcon.svelte'
   import { finder, fuzzy } from './finder.svelte'
 
   let dialog = $state<HTMLDialogElement>()
@@ -158,11 +158,7 @@
           onclick={() => choose(i)}
           onmousemove={() => (current = i)}
         >
-          {#if languageFor(item.path) && !/\.css$/i.test(item.path)}
-            <LanguageIcon name={languageFor(item.path)!.name} size={14} />
-          {:else}
-            <span class="dot"></span>
-          {/if}
+          <FileIcon path={item.path} size={16} />
           <span class="file">{name(item.path)}</span>
           <span class="where">{folder(item.path)}</span>
         </button>
@@ -272,13 +268,6 @@
   }
   .row[aria-selected='true'] {
     background: var(--raised);
-  }
-  .dot {
-    width: 8px;
-    height: 8px;
-    margin: 0 3px;
-    border-radius: 50%;
-    background: var(--border-strong);
   }
   .file {
     font-weight: 600;

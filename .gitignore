@@ -1,7 +1,7 @@
 node_modules/
 dist/
 build/
-data/
+/data/
 src-tauri/target/
 src-tauri/gen/
 .claude/

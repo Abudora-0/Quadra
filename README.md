@@ -38,7 +38,7 @@ The app itself is about 7 MB to download. Compilers and database servers are sep
 | Diagrams | Flowchart, UML class, sequence, ER, data flow, use case, state, mind map and Gantt, by dragging shapes or writing Mermaid or PlantUML. It can draw the ER diagram of an open database |
 | Live preview | HTML, CSS, JavaScript, PHP and EJS pages that reload as you type, at desktop, tablet and phone widths, with a console |
 | Git | Changes, diffs, commits, history, branches, merge with a simple conflict view, stash, clone, pull and push, using the Git installed on your PC |
-| Practice | 17 small exercises in Python and JavaScript that run your program on test inputs and show what passed |
+| Practice | 17 small exercises in Python, JavaScript, TypeScript, C, C++, C#, Java and PHP that run your program on test inputs and show what passed |
 
 Code and output can be exported together as PNG, PDF or SVG, with your name and registration number at the top and a light look for printing. Each language also has its own accent colour on a matte black window.
 
@@ -112,7 +112,7 @@ The code is in `src/` (Svelte and TypeScript), `src-tauri/` (Rust) and `site/` (
 
 ## Credits
 
-Diagram editing uses parts of [draw.io](https://github.com/jgraph/drawio) under the Apache License 2.0. EJS (Apache 2.0) renders `.ejs` pages, and the language icons come from [Devicon](https://devicon.dev) (MIT). The editor is [CodeMirror](https://codemirror.net), the shell is [Tauri](https://tauri.app), and the fonts are Familjen Grotesk and Spline Sans Mono under the SIL Open Font License.
+Diagram editing uses parts of [draw.io](https://github.com/jgraph/drawio) under the Apache License 2.0. EJS (Apache 2.0) renders `.ejs` pages, and the file and language icons are line drawings from the [Catppuccin icon set](https://github.com/catppuccin/vscode-icons) (MIT), with a few more drawn for Quadra. The editor is [CodeMirror](https://codemirror.net), the shell is [Tauri](https://tauri.app), and the fonts are Familjen Grotesk and Spline Sans Mono under the SIL Open Font License.
 
 ## Licence
 

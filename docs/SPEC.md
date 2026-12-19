@@ -139,7 +139,7 @@ Tool accents: Code lime #C8F25A, Data cyan #5CC8E0 on a #081F26 base, Diagrams m
 
 Syntax colours (all themes): keyword #FF9AB3, type and builtin #9FE3D6, function #7CC4FF, string #BFE59A, number #FFD28A, comment #6F9A94, default text #DDEBE6.
 
-Language icons: use an open icon set (Devicon or Simple Icons) in the real app. The mockups used plain colour dots.
+Language and file icons: one-colour line drawings from an open icon set (Catppuccin, MIT) in the real app, coloured by kind. The mockups used plain colour dots.
 
 Logo (updated 2026-12-16): a Q ring whose tail is a text cursor block. Ring #F2F2F3 on dark (follows the text colour in the app), cursor #60CDFF. Wordmark is the lowercase word quadra in Spline Sans Mono semibold. The four tool tiles (blue Code, violet Data, amber Diagrams, coral Live preview) remain as the tool icons on the Home screen. Source: src/lib/ui/mark.ts.
 

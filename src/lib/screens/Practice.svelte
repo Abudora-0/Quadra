@@ -3,11 +3,14 @@
   import { onMount } from 'svelte'
   import CodeEditor from '../code/CodeEditor.svelte'
   import { exercises, LANGS, type Exercise } from '../exercises/exercises'
+  import { languages } from '../theme/themes'
   import ToolFrame from '../frame/ToolFrame.svelte'
-  import { detectInstalls, packReady, packs, refreshPacks } from '../packs.svelte'
+  import { detectInstalls, packInfo, packReady, packs, refreshPacks } from '../packs.svelte'
   import { check, chooseLanguage, current, openExercise, pathFor, practice, resetStarter, solved, solvedCount } from '../practice.svelte'
   import { flushAll, initProject, project } from '../project.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
+  import Icon from '../ui/Icon.svelte'
+  import LanguageIcon from '../ui/LanguageIcon.svelte'
   import PackCard from '../ui/PackCard.svelte'
   import { dialog } from '../ui/prompts.svelte'
 
@@ -17,7 +20,10 @@
   const exercise = $derived(current())
   const levels = ['Beginner', 'Easy', 'Medium'] as const
   const lang = $derived(LANGS.find((one) => one.id === practice.lang)!)
-  const missing = $derived(!!packs.overview && !packReady(lang.pack))
+  // The first pack this language needs that is not there yet
+  const lacking = $derived(packs.overview ? lang.packs.find((id) => !packReady(id)) : undefined)
+  const missing = $derived(!!lacking)
+  const percent = $derived(Math.round((solvedCount() / exercises.length) * 100))
   const passed = $derived(practice.results.filter((result) => result.passed).length)
   const allPassed = $derived(!!exercise && practice.checked && passed === exercise.tests.length)
   // Only a program that opens in the editor can be checked
@@ -61,9 +67,19 @@
 
 <ToolFrame statusLeft="{solvedCount()} of {exercises.length} exercises solved" statusCenter={exercise?.title ?? ''}>
   {#snippet center()}
-    {#each LANGS as one}
-      <button class="chip" aria-pressed={one.id === practice.lang} onclick={() => chooseLanguage(one.id)}>{one.name}</button>
-    {/each}
+    <div class="seg" role="group" aria-label="Language">
+      {#each LANGS as one}
+        <button
+          class="chip"
+          style:--tone={languages.find((item) => item.name === one.name)?.theme.accent}
+          aria-pressed={one.id === practice.lang}
+          title={one.name}
+          onclick={() => chooseLanguage(one.id)}
+        >
+          <LanguageIcon name={one.name} size={17} /><span class="t">{one.name}</span>
+        </button>
+      {/each}
+    </div>
   {/snippet}
 
   {#snippet actions()}
@@ -76,11 +92,19 @@
   {/snippet}
 
   <aside aria-label="Exercises">
+    <div class="progress">
+      <div class="figures"><strong>{solvedCount()}</strong> of {exercises.length} solved</div>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent} aria-label="Exercises solved">
+        <span style:width="{percent}%"></span>
+      </div>
+    </div>
     {#each levels as level}
       <div class="level">{level}</div>
       {#each exercises.filter((one) => one.level === level) as one (one.id)}
         <button class="item" aria-current={one.id === practice.id || undefined} onclick={() => openExercise(one.id)}>
-          <span class="tick" class:done={solved(one.id)} aria-hidden="true">{solved(one.id) ? '✓' : ''}</span>
+          <span class="tick" class:done={solved(one.id)} aria-hidden="true">
+            {#if solved(one.id)}<Icon name="check" size={11} />{/if}
+          </span>
           <span class="title">{one.title}</span>
           {#if solved(one.id)}<span class="sr">solved</span>{/if}
         </button>
@@ -112,7 +136,7 @@
 
       <div class="editor">
         {#if missing}
-          <div class="center"><PackCard id={lang.pack} title="{lang.name} is needed to check this" /></div>
+          <div class="center"><PackCard id={lacking!} title="{lang.name} needs {packInfo[lacking!].name} to check this" /></div>
         {:else if editing}
           <CodeEditor />
         {/if}
@@ -161,11 +185,40 @@
 
 <style>
   aside {
-    width: 250px;
+    width: 264px;
     flex: none;
     overflow-y: auto;
-    padding: 8px;
+    padding: 12px;
     border-right: 1px solid var(--border);
+  }
+  .progress {
+    padding: 12px 14px 14px;
+    margin-bottom: 6px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel);
+  }
+  .figures {
+    font-size: 13px;
+    color: var(--soft);
+  }
+  .figures strong {
+    font-size: 20px;
+    color: var(--text);
+  }
+  .bar {
+    height: 6px;
+    margin-top: 10px;
+    border-radius: 3px;
+    background: var(--raised);
+    overflow: hidden;
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--accent);
+    transition: width 0.3s;
   }
   .level {
     padding: 12px 8px 4px;
@@ -177,22 +230,24 @@
   }
   .item {
     width: 100%;
-    height: 32px;
+    height: 36px;
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 0 8px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 9px;
     background: transparent;
     text-align: left;
     font-size: 13px;
+    color: var(--soft);
   }
   .item:hover {
     background: var(--panel);
   }
   .item[aria-current] {
     background: var(--raised);
+    color: var(--text);
     font-weight: 600;
   }
   .tick {

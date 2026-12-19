@@ -103,11 +103,19 @@
   statusCenter={project.active ? `Ln ${project.cursor.line}, Col ${project.cursor.column}  ·  UTF-8` : ''}
 >
   {#snippet center()}
-    {#each languages as item}
-      <button class="chip" aria-pressed={item.name === language.name} onclick={() => chooseLanguage(item)}>
-        <LanguageIcon name={item.name} size={14} />{item.name}
-      </button>
-    {/each}
+    <div class="seg" role="group" aria-label="Language">
+      {#each languages as item}
+        <button
+          class="chip"
+          style:--tone={item.theme.accent}
+          aria-pressed={item.name === language.name}
+          title={item.name}
+          onclick={() => chooseLanguage(item)}
+        >
+          <LanguageIcon name={item.name} size={17} /><span class="t">{item.name}</span>
+        </button>
+      {/each}
+    </div>
   {/snippet}
 
   {#snippet actions()}

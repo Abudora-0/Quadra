@@ -1,6 +1,6 @@
 /** Practice mode: which exercise is open, and how the last check went. */
 import { api } from './api'
-import { exerciseFor, LANGS, same, type Exercise, type Lang } from './exercises/exercises'
+import { exerciseFor, fileName, LANGS, same, starterFor, type Exercise, type Lang } from './exercises/exercises'
 import { createEntry, findNode, flushAll, openFile, project, refresh as reloadFiles } from './project.svelte'
 import { saveSettings, settings } from './settings.svelte'
 
@@ -25,8 +25,7 @@ export const practice = $state({
 export const solved = (id: string) => !!settings.practice?.[id]
 export const solvedCount = () => Object.keys(settings.practice ?? {}).length
 
-const extension = (lang: Lang) => (lang === 'py' ? 'py' : 'js')
-export const pathFor = (exercise: Exercise, lang: Lang) => `practice/${exercise.id}.${extension(lang)}`
+export const pathFor = (exercise: Exercise, lang: Lang) => fileName(exercise, lang)
 
 export const current = () => exerciseFor(practice.id)
 
@@ -39,7 +38,7 @@ export async function openExercise(id: string, lang = practice.lang) {
   try {
     if (!findNode(path)) {
       if (!findNode('practice')) await createEntry('practice', true)
-      await createEntry(path, false, exercise.starters[lang])
+      await createEntry(path, false, starterFor(exercise, lang))
     } else await openFile(path)
   } catch (error) {
     practice.error = String(error)
@@ -54,7 +53,7 @@ export async function resetStarter() {
   const path = pathFor(exercise, practice.lang)
   try {
     await flushAll()
-    await api.writeFile(project.root, path, { text: exercise.starters[practice.lang], bom: false, crlf: false })
+    await api.writeFile(project.root, path, { text: starterFor(exercise, practice.lang), bom: false, crlf: false })
     // The editor shows the new text once the file is read again
     await reloadFiles()
     await openFile(path)
@@ -64,7 +63,7 @@ export async function resetStarter() {
   }
 }
 
-export const packFor = (lang: Lang) => LANGS.find((one) => one.id === lang)!.pack
+export const packFor = (lang: Lang) => LANGS.find((one) => one.id === lang)!.packs
 
 /** Run the program on each test, in turn */
 export async function check() {

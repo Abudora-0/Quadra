@@ -210,16 +210,19 @@
   statusCenter={counts}
 >
   {#snippet center()}
-    {#each diagramTypes as type (type.id)}
-      <button class="chip" aria-pressed={type.id === diagrams.type} onclick={() => showType(type.id)}>{type.name}</button>
-    {/each}
+    <div class="seg" role="group" aria-label="Diagram type">
+      {#each diagramTypes as type (type.id)}
+        <button class="chip" aria-pressed={type.id === diagrams.type} onclick={() => showType(type.id)}>{type.name}</button>
+      {/each}
+    </div>
   {/snippet}
 
   {#snippet actions()}
     {#if !info.codeOnly}
-    <div class="modes" role="group" aria-label="Editing mode">
-      <button aria-pressed={!coding} onclick={() => (mode = 'drag')}>Drag</button>
+    <div class="seg" role="group" aria-label="Editing mode">
+      <button class="chip" aria-pressed={!coding} onclick={() => (mode = 'drag')}>Drag</button>
       <button
+        class="chip"
         aria-pressed={coding}
         disabled={!info.mermaid}
         title={info.mermaid ? 'Edit as code' : `${info.name} diagrams have no code form`}
@@ -382,26 +385,5 @@
     width: 52px;
     font-size: 12px;
     color: var(--soft);
-  }
-  .modes {
-    display: flex;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-  }
-  .modes button {
-    width: 62px;
-    height: 28px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    font-size: 13px;
-  }
-  .modes button[aria-pressed='true'] {
-    background: var(--accent);
-    color: var(--bg);
-    font-weight: 700;
   }
 </style>

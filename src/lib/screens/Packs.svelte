@@ -22,6 +22,7 @@
     useExisting,
   } from '../packs.svelte'
   import { ask } from '../ui/prompts.svelte'
+  import Glyph from '../ui/Glyph.svelte'
   import LanguageIcon from '../ui/LanguageIcon.svelte'
   import ExtensionList from '../ui/ExtensionList.svelte'
   import { refreshExtensions } from '../extensions.svelte'
@@ -32,8 +33,10 @@
     name: string
     note: string
     dot: string
-    /** Language whose icon stands in for the dot */
+    /** Language whose logo is shown */
     icon?: string
+    /** Or the name of a drawn logo */
+    glyph?: string
     status?: string
     /** Comes with Quadra, nothing to download */
     included?: boolean
@@ -45,24 +48,25 @@
     {
       title: 'Languages',
       rows: [
-        { id: 'python', icon: 'Python', name: 'Python 3.14', note: 'python.org', dot: '#5FD07A' },
-        { id: 'gcc', icon: 'C++', name: 'GCC 13 (MinGW)', note: 'C and C++', dot: '#6EB1FF' },
-        { id: 'dotnet', icon: 'C#', name: '.NET 10 SDK', note: 'C#', dot: '#A478E0' },
+        { id: 'python', icon: 'Python', name: 'Python 3.14', note: 'python.org', dot: '#7BE08A' },
+        { id: 'gcc', icon: 'C++', name: 'GCC 13 (MinGW)', note: 'C and C++', dot: '#6C8CFF' },
+        { id: 'dotnet', icon: 'C#', name: '.NET 10 SDK', note: 'C#', dot: '#B48CFF' },
         { id: 'jdk', icon: 'Java', name: 'JDK 21', note: 'Java', dot: '#FF7A6B' },
-        { id: 'node', icon: 'JavaScript', name: 'Node 26', note: 'JavaScript', dot: '#F0D34A' },
-        { id: 'typescript', icon: 'TypeScript', name: 'TypeScript 7', note: 'runs on Node', dot: '#4F8FDB' },
-        { id: 'php', icon: 'PHP', name: 'PHP 8.3', note: 'php.net', dot: '#8A91D6' },
+        { id: 'node', icon: 'JavaScript', name: 'Node 26', note: 'JavaScript', dot: '#F5D547' },
+        { id: 'typescript', icon: 'TypeScript', name: 'TypeScript 7', note: 'runs on Node', dot: '#35B6F2' },
+        { id: 'php', icon: 'PHP', name: 'PHP 8.3', note: 'php.net', dot: '#8E96FF' },
       ],
     },
     {
       title: 'Databases',
       rows: [
-        { id: 'mariadb', name: 'MariaDB 11.8', note: 'MySQL compatible', dot: '#5CC8E0' },
-        { id: 'mongodb', name: 'MongoDB 8.0', note: 'needs a CPU with AVX', dot: '#5EDC8A' },
-        { id: 'sqlite', name: 'SQLite', note: 'no pack needed', dot: '#8FB4E8', status: 'Built in', included: true },
+        { id: 'mariadb', name: 'MariaDB 11.8', note: 'MySQL compatible', glyph: 'mysql', dot: '#5CC8E0' },
+        { id: 'mongodb', name: 'MongoDB 8.0', note: 'needs a CPU with AVX', glyph: 'mongodb', dot: '#5EDC8A' },
+        { id: 'sqlite', name: 'SQLite', note: 'no pack needed', glyph: 'sqlite', dot: '#8FB4E8', status: 'Built in', included: true },
         {
           id: 'mssql',
           name: 'SQL Server',
+          glyph: 'mssql',
           note: 'bring your own server',
           dot: '#FF6B6B',
           status: 'Connect only',
@@ -72,7 +76,7 @@
     },
     {
       title: 'Tools',
-      rows: [{ id: 'drawio', name: 'Diagram editor', note: 'draw.io, open source', dot: '#9FE3D6', status: 'Built in', included: true }],
+      rows: [{ id: 'drawio', name: 'Diagram editor', note: 'draw.io, open source', glyph: 'diagram', dot: '#F5B93A', status: 'Built in', included: true }],
     },
   ]
 
@@ -235,43 +239,46 @@
   statusLeft="Packs are checked against the publisher's checksum before use"
   statusCenter={overview ? `${installedCount} installed` : ''}
 >
-  {#snippet actions()}
-    <span class="note" data-tauri-drag-region>Nothing touches PATH or needs admin rights.</span>
-  {/snippet}
-
   <main>
     <div class="list">
       <h1>Packs</h1>
-      <p class="intro">Install only what you use. Each pack comes from the official source.</p>
+      <p class="intro">Install only what you use. Each pack comes from the official source, and nothing touches PATH or needs admin rights.</p>
 
       {#each groups as group}
         <h2 class="label">{group.title}</h2>
-        <ul>
+        <ul class="cards">
           {#each group.rows as row}
             {@const item = view(row)}
-            <li aria-label={row.name}>
-              <div class="row">
-                {#if row.icon}
-                  <LanguageIcon name={row.icon} size={18} />
-                {:else}
-                  <span class="dot" style:background={row.dot}></span>
-                {/if}
+            <li aria-label={row.name} class:busy={packs.installing === row.id} style:--tone={row.dot}>
+              <div class="top">
+                <span class="logo">
+                  {#if row.icon}
+                    <LanguageIcon name={row.icon} size={24} />
+                  {:else}
+                    <Glyph name={row.glyph ?? '_file'} size={24} />
+                  {/if}
+                </span>
                 <div class="what">
                   <span class="name">{row.name}</span>
                   <span class="about">{row.note}</span>
                 </div>
-                <span class="status {item.tone ?? ''}" title={item.hint}>{item.status}</span>
                 <span class="size">{item.size ?? ''}</span>
+              </div>
+              {#if packs.installing === row.id && packs.progress}
+                <div class="progress"><span style:width="{(packs.progress.done / packs.progress.total) * 100}%"></span></div>
+              {/if}
+              <div class="bottom">
+                <span class="status {item.tone ?? ''}" title={item.hint}>
+                  {#if item.tone}<i class="light"></i>{/if}{item.status}
+                </span>
                 <button
+                  class="btn"
                   class:primary={item.primary}
                   disabled={!item.action}
                   aria-label="{item.button} {row.name}"
                   onclick={item.action}>{item.button}</button
                 >
               </div>
-              {#if packs.installing === row.id && packs.progress}
-                <div class="progress"><span style:width="{(packs.progress.done / packs.progress.total) * 100}%"></span></div>
-              {/if}
               {#if packs.errors[row.id]}
                 <p class="error" role="alert">{packs.errors[row.id]}</p>
               {/if}
@@ -345,10 +352,6 @@
 </ToolFrame>
 
 <style>
-  .note {
-    font-size: 13px;
-    color: var(--soft);
-  }
   main {
     flex: 1;
     min-width: 0;
@@ -373,55 +376,103 @@
     color: var(--muted);
   }
   h2 {
-    height: 30px;
     display: flex;
-    align-items: flex-end;
-    margin: 0;
-    padding-bottom: 6px;
+    align-items: center;
+    margin: 26px 0 12px;
   }
   ul {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  li {
-    border-top: 1px solid var(--border);
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 12px;
   }
-  .row {
-    height: 45px;
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--panel);
+    transition: border-color 0.12s;
+  }
+  li:hover {
+    border-color: var(--border-strong);
+  }
+  li.busy {
+    border-color: var(--accent);
+  }
+  .top {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 0 4px;
+    gap: 14px;
   }
-  .dot {
-    width: 10px;
-    height: 10px;
+  /* The logo sits in a tile that carries the colour of its language */
+  .logo {
+    width: 46px;
+    height: 46px;
     flex: none;
-    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    border-radius: 13px;
+    color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 14%, var(--raised));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 28%, transparent);
+  }
+  :global(:root[data-theme='light']) .logo {
+    color: color-mix(in srgb, var(--tone) 45%, #000);
   }
   .what {
     flex: 1;
     min-width: 0;
     display: flex;
-    align-items: baseline;
-    gap: 10px;
-    white-space: nowrap;
+    flex-direction: column;
+    gap: 2px;
   }
   .name {
+    font-size: 15px;
     font-weight: 600;
   }
   .about {
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 12px;
+    white-space: nowrap;
+    font-size: 12.5px;
     color: var(--muted);
   }
-  .status {
-    width: 160px;
+  .size {
     flex: none;
-    font-size: 12px;
+    font: 12px var(--mono);
+    color: var(--soft);
+  }
+  .bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 34px;
+  }
+  .status {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
     color: var(--muted);
+  }
+  .light {
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: currentColor;
   }
   .status.good {
     color: var(--syn-string);
@@ -429,39 +480,15 @@
   .status.found {
     color: var(--syn-function);
   }
-  .size {
-    width: 60px;
+  li .btn {
     flex: none;
-    text-align: right;
-    font: 12px var(--mono);
-    color: var(--soft);
-  }
-  .row button {
-    width: 112px;
-    height: 30px;
-    flex: none;
-    border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background: transparent;
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .row button:hover:enabled {
-    background: var(--raised);
-  }
-  .row button.primary {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--bg);
-  }
-  .row button:disabled {
-    border-color: var(--border);
+    min-width: 108px;
   }
   .progress {
-    height: 3px;
-    margin: -4px 4px 4px 26px;
+    height: 4px;
+    margin-top: -4px;
     border-radius: 2px;
-    background: var(--border);
+    background: var(--raised);
     overflow: hidden;
   }
   .progress span {
@@ -471,7 +498,6 @@
   }
   .error {
     margin: 0;
-    padding: 0 4px 8px 26px;
     font-size: 12px;
     color: var(--danger);
     user-select: text;

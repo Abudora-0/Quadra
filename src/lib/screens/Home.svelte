@@ -10,10 +10,13 @@
   import { go, setLanguage, type Screen } from '../nav.svelte'
   import { packs, readableSize } from '../packs.svelte'
   import { initProject, openFile, openProject, project, report } from '../project.svelte'
+  import { exercises } from '../exercises/exercises'
+  import { solvedCount } from '../practice.svelte'
   import { settings, type Recent } from '../settings.svelte'
   import { languageFor, languages } from '../theme/themes'
   import { showMenu } from '../ui/contextMenu.svelte'
   import Icon from '../ui/Icon.svelte'
+  import FileIcon from '../ui/FileIcon.svelte'
   import LanguageIcon from '../ui/LanguageIcon.svelte'
   import ToolTile from '../ui/ToolTile.svelte'
 
@@ -97,6 +100,14 @@
     await createFromExtension(name, files)
   }
 
+  /** A new blank program in one click */
+  async function start(language: (typeof languages)[number]) {
+    go('code')
+    await initProject()
+    setLanguage(language.name)
+    newFromTemplate(language, 'Blank script')
+  }
+
   /** Ask which language, then make the file. */
   function pickLanguage(event: MouseEvent, template: Template) {
     showMenu(
@@ -118,8 +129,11 @@
 
 <TitleBar>
   {#snippet actions()}
-    <button class="packs-pill" onclick={() => go('git')}>Git</button>
-    <button class="packs-pill" onclick={() => go('packs')}>Packs</button>
+    <button class="btn" onclick={() => go('git')}><Icon name="branch" size={16} />Git</button>
+    <button class="btn" onclick={() => go('packs')}><Icon name="box" size={16} />Packs</button>
+    <button class="btn" onclick={() => go('settings')} aria-label="Settings" title="Settings (Ctrl+,)">
+      <Icon name="sliders" size={16} />
+    </button>
   {/snippet}
 </TitleBar>
 
@@ -139,6 +153,25 @@
           </button>
         {/each}
       </div>
+
+      <div class="label start-label">Start a new program</div>
+      <div class="starts" role="group" aria-label="Start a new program">
+        {#each languages as language}
+          <button class="start" style:--tone={language.theme.accent} onclick={() => start(language)}>
+            <LanguageIcon name={language.name} size={22} />
+            <span>{language.name}</span>
+          </button>
+        {/each}
+      </div>
+
+      <button class="learn" onclick={() => go('practice')}>
+        <span class="learn-icon"><Icon name="practice" size={24} /></span>
+        <span class="learn-text">
+          <span class="learn-title">Learn by doing</span>
+          <span class="learn-sub">{exercises.length} small exercises in eight languages. {solvedCount()} solved so far.</span>
+        </span>
+        <span class="link">Practice</span>
+      </button>
     </section>
 
     <section class="side">
@@ -146,13 +179,7 @@
         <div class="label">Recent</div>
         {#each settings.recent as item (item.root + item.path)}
           <button class="item" onclick={() => reopen(item)}>
-            <span class="kind">
-              {#if languageFor(item.path)}
-                <LanguageIcon name={languageFor(item.path)!.name} size={18} />
-              {:else}
-                <Icon name="file" size={18} />
-              {/if}
-            </span>
+            <span class="kind"><FileIcon path={item.path} size={20} /></span>
             <span class="what">
               <span class="file">{item.path.split('/').pop()}</span>
               <span class="meta">{languageFor(item.path)?.name ?? 'File'}, {item.root.split(/[\\/]/).pop()}</span>
@@ -194,24 +221,11 @@
 </main>
 
 <style>
-  .packs-pill {
-    height: 34px;
-    padding: 0 14px;
-    border-radius: 17px;
-    border: 1px solid var(--border-strong);
-    background: transparent;
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .packs-pill:hover {
-    background: var(--raised);
-  }
-
   main {
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 44px 56px 36px;
+    padding: 36px 56px 32px;
   }
   .layout {
     display: grid;
@@ -227,7 +241,7 @@
     letter-spacing: -0.6px;
   }
   .lead {
-    margin: 12px 0 28px;
+    margin: 10px 0 24px;
     font-size: 16px;
     color: var(--muted);
   }
@@ -238,16 +252,15 @@
     gap: 16px;
   }
   .tile {
-    height: 200px;
-    padding: 22px;
-    border-radius: 28px;
+    height: 104px;
+    padding: 16px 20px;
+    border-radius: 22px;
     border: 1px solid var(--border);
     background: var(--panel);
     text-align: left;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: space-between;
+    align-items: center;
+    gap: 18px;
     transition:
       background-color 0.15s,
       border-color 0.15s,
@@ -263,7 +276,7 @@
   }
   .tile-title {
     display: block;
-    font-size: 24px;
+    font-size: 20px;
     font-weight: 700;
   }
   .tile-text {
@@ -271,6 +284,84 @@
     margin-top: 4px;
     font-size: 13px;
     line-height: 19px;
+    color: var(--muted);
+  }
+
+  .start-label {
+    margin: 28px 0 12px;
+  }
+  .starts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 10px;
+  }
+  .start {
+    height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--panel);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--soft);
+    transition:
+      background-color 0.12s,
+      border-color 0.12s,
+      color 0.12s;
+  }
+  .start :global(.glyph) {
+    color: var(--tone);
+  }
+  :global(:root[data-theme='light']) .start :global(.glyph) {
+    color: color-mix(in srgb, var(--tone) 50%, #000);
+  }
+  .start:hover {
+    background: var(--raised);
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+  .learn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 16px;
+    padding: 16px 20px;
+    border: 1px solid color-mix(in srgb, var(--tool-practice, #7be08a) 40%, var(--border));
+    border-radius: 20px;
+    background: color-mix(in srgb, #7be08a 8%, var(--panel));
+    text-align: left;
+    transition: filter 0.15s;
+  }
+  .learn:hover {
+    filter: brightness(1.1);
+  }
+  .learn-icon {
+    width: 46px;
+    height: 46px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    background: #7be08a;
+    color: #14301b;
+  }
+  .learn-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .learn-title {
+    display: block;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .learn-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
     color: var(--muted);
   }
 
@@ -401,12 +492,11 @@
       margin: 6px 0 18px;
     }
     .tile {
-      height: 172px;
-      padding: 18px;
+      height: 88px;
     }
     .tile :global(svg) {
-      width: 46px;
-      height: 46px;
+      width: 44px;
+      height: 44px;
     }
     .recent {
       min-height: 140px;
@@ -416,12 +506,12 @@
     }
   }
   @media (max-height: 680px) {
-    .tile {
-      height: 154px;
-      padding: 16px;
+    .start-label {
+      margin-top: 16px;
     }
-    .tile-title {
-      font-size: 20px;
+    .learn {
+      margin-top: 10px;
+      padding: 10px 16px;
     }
   }
 </style>

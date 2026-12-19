@@ -5,7 +5,7 @@
 </script>
 
 <nav aria-label="Tools">
-  <div>
+  <div class="group">
     {#each tools as tool, i}
       <button
         aria-label={tool.label}
@@ -13,7 +13,8 @@
         title="{tool.label} (Ctrl+{i + 1})"
         onclick={() => go(tool.screen)}
       >
-        <Icon name={tool.icon} />
+        <Icon name={tool.icon} size={21} />
+        <span class="name">{tool.short ?? tool.label}</span>
       </button>
     {/each}
   </div>
@@ -23,23 +24,15 @@
     title="Settings (Ctrl+,)"
     onclick={() => go('settings')}
   >
-    <Icon name="sliders" />
+    <Icon name="sliders" size={21} />
+    <span class="name">Settings</span>
     {#if update.latest}<i class="badge" aria-label="An update is available"></i>{/if}
   </button>
 </nav>
 
 <style>
-  .badge {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
   nav {
-    width: 56px;
+    width: 72px;
     flex: none;
     display: flex;
     flex-direction: column;
@@ -48,24 +41,32 @@
     padding: 12px 0;
     border-right: 1px solid var(--border);
   }
-  div {
+  .group {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
   }
   button {
-    width: 40px;
-    height: 40px;
+    width: 60px;
+    height: 56px;
     border: 0;
-    border-radius: 11px;
+    border-radius: 12px;
     background: transparent;
     color: var(--muted);
     position: relative;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     transition:
-      background-color 0.1s,
-      color 0.1s;
+      background-color 0.12s,
+      color 0.12s;
+  }
+  .name {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.1px;
   }
   button:hover:enabled {
     background: var(--panel);
@@ -74,5 +75,25 @@
   button[aria-current] {
     background: var(--raised);
     color: var(--accent);
+  }
+  /* A small bar on the edge shows where you are */
+  button[aria-current]::before {
+    content: '';
+    position: absolute;
+    left: -6px;
+    top: 16px;
+    bottom: 16px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--accent);
+  }
+  .badge {
+    position: absolute;
+    top: 8px;
+    right: 14px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
   }
 </style>

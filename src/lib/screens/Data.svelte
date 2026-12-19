@@ -34,6 +34,7 @@
   import { packReady, packs, refreshPacks } from '../packs.svelte'
   import { flushAll, initProject, openFile, project, report as reportError } from '../project.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
+  import Glyph from '../ui/Glyph.svelte'
   import Icon from '../ui/Icon.svelte'
   import PackCard from '../ui/PackCard.svelte'
   import { dialog } from '../ui/prompts.svelte'
@@ -141,16 +142,20 @@
   statusCenter={editing ? `Ln ${project.cursor.line}, Col ${project.cursor.column}` : ''}
 >
   {#snippet center()}
-    {#each engines as item}
-      <button
-        class="chip"
-        aria-pressed={item.id === engineId()}
-        disabled={data.running && item.id !== engineId()}
-        onclick={() => chooseEngine(item.id)}
-      >
-        <span class="dot" style:background={item.dot}></span>{item.name}
-      </button>
-    {/each}
+    <div class="seg" role="group" aria-label="Database engine">
+      {#each engines as item}
+        <button
+          class="chip"
+          style:--tone={item.dot}
+          aria-pressed={item.id === engineId()}
+          disabled={data.running && item.id !== engineId()}
+          title={item.name}
+          onclick={() => chooseEngine(item.id)}
+        >
+          <Glyph name={item.id === 'mongodb' ? 'mongodb' : item.id} size={17} /><span class="t">{item.name}</span>
+        </button>
+      {/each}
+    </div>
   {/snippet}
 
   {#snippet actions()}

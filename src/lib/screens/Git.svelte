@@ -65,7 +65,7 @@
 <ToolFrame statusLeft={status?.repo ?? project.root} statusCenter={summary}>
   {#snippet center()}
     {#if status?.repo}
-      <button class="chip branch" aria-haspopup="menu" title="Switch or create a branch" onclick={branches}>
+      <button class="btn branch" aria-haspopup="menu" title="Switch or create a branch" onclick={branches}>
         <Icon name="branch" size={15} />
         {status.branch}
         <span class="chevron"><Icon name="chevron" size={11} /></span>

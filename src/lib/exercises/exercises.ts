@@ -1,11 +1,17 @@
 /** Practice exercises. A program is checked by running it with input and comparing what it prints. */
 
-export type Lang = 'py' | 'js'
+export type Lang = 'py' | 'js' | 'ts' | 'c' | 'cpp' | 'cs' | 'java' | 'php'
 
 export interface Test {
   input: string
   expected: string
 }
+
+/** What a program has to read first, one item for each line of input */
+export type Read =
+  | { kind: 'line'; name: string }
+  | { kind: 'int'; name: string }
+  | { kind: 'numbers'; name: string }
 
 export interface Exercise {
   id: string
@@ -15,15 +21,33 @@ export interface Exercise {
   text: string[]
   hint: string
   tests: Test[]
-  starters: Record<Lang, string>
+  /** The starter reads these for the student */
+  read: Read[]
+  /** The comment at the top of the starter */
+  task: string
+  /** A last note for the starter, for input that does not fit one line each */
+  then?: string
 }
 
-export const LANGS: { id: Lang; name: string; pack: string }[] = [
-  { id: 'py', name: 'Python', pack: 'python' },
-  { id: 'js', name: 'JavaScript', pack: 'node' },
-]
+export interface PracticeLang {
+  id: Lang
+  /** The language's name in the rest of the app */
+  name: string
+  extension: string
+  /** Packs the program needs, one of them missing means it cannot run */
+  packs: string[]
+}
 
-const readJs = "const lines = require('fs').readFileSync(0, 'utf8').split('\\n')\n"
+export const LANGS: PracticeLang[] = [
+  { id: 'py', name: 'Python', extension: 'py', packs: ['python'] },
+  { id: 'js', name: 'JavaScript', extension: 'js', packs: ['node'] },
+  { id: 'ts', name: 'TypeScript', extension: 'ts', packs: ['node', 'typescript'] },
+  { id: 'c', name: 'C', extension: 'c', packs: ['gcc'] },
+  { id: 'cpp', name: 'C++', extension: 'cpp', packs: ['gcc'] },
+  { id: 'cs', name: 'C#', extension: 'cs', packs: ['dotnet'] },
+  { id: 'java', name: 'Java', extension: 'java', packs: ['jdk'] },
+  { id: 'php', name: 'PHP', extension: 'php', packs: ['php'] },
+]
 
 const test = (input: string | number | (string | number)[], expected: string | number | (string | number)[]): Test => {
   const text = (value: typeof input) => (Array.isArray(value) ? value.join('\n') : String(value))
@@ -51,11 +75,9 @@ export const exercises: Exercise[] = [
     level: 'Beginner',
     text: ['Read a name and print Hello, followed by the name and an exclamation mark.'],
     hint: 'In Python, name = input() reads one line. print(f"Hello, {name}!") joins the pieces.',
+    read: [{ kind: 'line', name: 'name' }],
+    task: 'Read a name and greet it',
     tests: [test('Ann', 'Hello, Ann!'), test('Ravi Kumar', 'Hello, Ravi Kumar!'), test('Zoe', 'Hello, Zoe!')],
-    starters: {
-      py: '# Read a name and greet it\nname = input()\n',
-      js: `${readJs}const name = lines[0]\n`,
-    },
   },
   {
     id: 'sum-two',
@@ -63,11 +85,9 @@ export const exercises: Exercise[] = [
     level: 'Beginner',
     text: ['Two whole numbers are given, each on its own line. Print their sum.'],
     hint: 'input() gives text. Turn it into a number with int(...) before adding.',
+    read: [{ kind: 'int', name: 'a' }, { kind: 'int', name: 'b' }],
+    task: 'Print the sum of the two numbers',
     tests: [test([3, 4], 7), test([-5, 12], 7), test([100, 250], 350), test([0, 0], 0)],
-    starters: {
-      py: '# Two numbers, one per line. Print their sum.\na = int(input())\nb = int(input())\n',
-      js: `${readJs}const a = Number(lines[0])\nconst b = Number(lines[1])\n`,
-    },
   },
   {
     id: 'even-odd',
@@ -75,11 +95,9 @@ export const exercises: Exercise[] = [
     level: 'Beginner',
     text: ['Read a whole number. Print Even if it divides by 2 with nothing left over, otherwise print Odd.'],
     hint: 'The remainder operator % gives what is left over: 7 % 2 is 1.',
+    read: [{ kind: 'int', name: 'n' }],
+    task: 'Print Even or Odd',
     tests: [test(4, 'Even'), test(7, 'Odd'), test(0, 'Even'), test(-3, 'Odd')],
-    starters: {
-      py: '# Print Even or Odd\nn = int(input())\n',
-      js: `${readJs}const n = Number(lines[0])\n`,
-    },
   },
   {
     id: 'largest-of-three',
@@ -87,11 +105,9 @@ export const exercises: Exercise[] = [
     level: 'Beginner',
     text: ['Three whole numbers are given, one on each line. Print the largest one.'],
     hint: 'Python has max(a, b, c). Or compare them with if and elif.',
+    read: [{ kind: 'int', name: 'a' }, { kind: 'int', name: 'b' }, { kind: 'int', name: 'c' }],
+    task: 'Print the largest of the three numbers',
     tests: [test([3, 9, 5], 9), test([10, 10, 2], 10), test([-1, -5, -3], -1), test([7, 1, 8], 8)],
-    starters: {
-      py: '# Print the largest of three numbers\na = int(input())\nb = int(input())\nc = int(input())\n',
-      js: `${readJs}const [a, b, c] = lines.slice(0, 3).map(Number)\n`,
-    },
   },
   {
     id: 'factorial',
@@ -99,11 +115,9 @@ export const exercises: Exercise[] = [
     level: 'Easy',
     text: ['Read n. Print n factorial, which is 1 x 2 x 3 x ... x n. The factorial of 0 is 1.'],
     hint: 'Start with result = 1 and multiply it by each number from 1 to n in a loop.',
+    read: [{ kind: 'int', name: 'n' }],
+    task: 'Print n factorial',
     tests: [test(5, 120), test(0, 1), test(1, 1), test(10, 3628800)],
-    starters: {
-      py: '# Print n factorial\nn = int(input())\n',
-      js: `${readJs}const n = Number(lines[0])\n`,
-    },
   },
   {
     id: 'fizzbuzz',
@@ -114,11 +128,9 @@ export const exercises: Exercise[] = [
       'But print Fizz for a multiple of 3, Buzz for a multiple of 5, and FizzBuzz for a multiple of both.',
     ],
     hint: 'Check for 15 first. A number that divides by 15 divides by 3 and 5 too.',
+    read: [{ kind: 'int', name: 'n' }],
+    task: 'FizzBuzz from 1 to n',
     tests: [test(5, fizz(5)), test(15, fizz(15)), test(1, fizz(1)), test(20, fizz(20))],
-    starters: {
-      py: '# FizzBuzz from 1 to n\nn = int(input())\n',
-      js: `${readJs}const n = Number(lines[0])\n`,
-    },
   },
   {
     id: 'reverse-text',
@@ -126,11 +138,9 @@ export const exercises: Exercise[] = [
     level: 'Easy',
     text: ['Read one line of text. Print it backwards.'],
     hint: 'In Python, text[::-1] is the text backwards. In JavaScript, split(""), reverse() and join("").',
+    read: [{ kind: 'line', name: 'text' }],
+    task: 'Print the line backwards',
     tests: [test('hello', 'olleh'), test('Quadra', 'ardauQ'), test('a', 'a'), test('race car', 'rac ecar')],
-    starters: {
-      py: '# Print the line backwards\ntext = input()\n',
-      js: `${readJs}const text = lines[0]\n`,
-    },
   },
   {
     id: 'count-vowels',
@@ -138,11 +148,9 @@ export const exercises: Exercise[] = [
     level: 'Easy',
     text: ['Read one line of text. Print how many vowels (a, e, i, o, u, in any case) it has.'],
     hint: 'Loop over the letters. Turn the text to lower case first, so A and a count the same.',
+    read: [{ kind: 'line', name: 'text' }],
+    task: 'Print how many vowels the line has',
     tests: [test('hello', 2), test('Quadra', 3), test('rhythm', 0), test('AEIOU aeiou', 10)],
-    starters: {
-      py: '# Count the vowels in a line\ntext = input()\n',
-      js: `${readJs}const text = lines[0]\n`,
-    },
   },
   {
     id: 'palindrome',
@@ -153,11 +161,9 @@ export const exercises: Exercise[] = [
       'Capital letters count the same as small ones.',
     ],
     hint: 'Compare the word, in lower case, with the same word reversed.',
+    read: [{ kind: 'line', name: 'word' }],
+    task: 'Print Yes if the word is a palindrome, otherwise No',
     tests: [test('level', 'Yes'), test('Quadra', 'No'), test('Madam', 'Yes'), test('a', 'Yes')],
-    starters: {
-      py: '# Print Yes or No\nword = input()\n',
-      js: `${readJs}const word = lines[0]\n`,
-    },
   },
   {
     id: 'leap-year',
@@ -168,11 +174,9 @@ export const exercises: Exercise[] = [
       'A year is a leap year when it divides by 4, except years that divide by 100, unless they also divide by 400.',
     ],
     hint: '2000 is a leap year, 1900 is not. Test the 400 and 100 rules before the 4 rule.',
+    read: [{ kind: 'int', name: 'year' }],
+    task: 'Print Yes if it is a leap year, otherwise No',
     tests: [test(2000, 'Yes'), test(1900, 'No'), test(2024, 'Yes'), test(2023, 'No')],
-    starters: {
-      py: '# Print Yes or No\nyear = int(input())\n',
-      js: `${readJs}const year = Number(lines[0])\n`,
-    },
   },
   {
     id: 'digit-sum',
@@ -180,11 +184,9 @@ export const exercises: Exercise[] = [
     level: 'Easy',
     text: ['Read a positive whole number. Print the sum of its digits. For 123 that is 1 + 2 + 3 = 6.'],
     hint: 'Read it as text and add up each character as a number, or use n % 10 and n // 10 in a loop.',
+    read: [{ kind: 'line', name: 'digits' }],
+    task: 'Print the sum of the digits',
     tests: [test(123, 6), test(9, 9), test(9999, 36), test(1000, 1)],
-    starters: {
-      py: '# Print the sum of the digits\nn = input()\n',
-      js: `${readJs}const n = lines[0]\n`,
-    },
   },
   {
     id: 'prime-check',
@@ -195,11 +197,9 @@ export const exercises: Exercise[] = [
       'A prime has exactly two divisors, 1 and itself. The number 1 is not prime.',
     ],
     hint: 'Try dividing by every number from 2 up to the square root. If one divides evenly, it is not prime.',
+    read: [{ kind: 'int', name: 'n' }],
+    task: 'Print Prime or Not prime',
     tests: [test(2, 'Prime'), test(15, 'Not prime'), test(97, 'Prime'), test(1, 'Not prime'), test(100, 'Not prime')],
-    starters: {
-      py: '# Print Prime or Not prime\nn = int(input())\n',
-      js: `${readJs}const n = Number(lines[0])\n`,
-    },
   },
   {
     id: 'average-marks',
@@ -210,11 +210,10 @@ export const exercises: Exercise[] = [
       'Print the average with exactly two digits after the point.',
     ],
     hint: 'In Python, f"{value:.2f}" prints two decimals. In JavaScript, value.toFixed(2).',
+    read: [{ kind: 'int', name: 'count' }],
+    task: 'Print the average mark with two decimals',
+    then: 'Then read that many marks, one on each line',
     tests: [test([3, 80, 90, 70], '80.00'), test([2, 85, 86], '85.50'), test([4, 1, 2, 2, 2], '1.75'), test([1, 100], '100.00')],
-    starters: {
-      py: '# Print the average with two decimals\ncount = int(input())\n',
-      js: `${readJs}const count = Number(lines[0])\n`,
-    },
   },
   {
     id: 'fibonacci',
@@ -225,11 +224,9 @@ export const exercises: Exercise[] = [
       'The series starts 0 1 and each number after that is the sum of the two before it.',
     ],
     hint: 'Keep the last two numbers in two variables and update both in each turn of the loop.',
+    read: [{ kind: 'int', name: 'n' }],
+    task: 'Print the first n Fibonacci numbers on one line',
     tests: [test(1, fibonacci(1)), test(2, fibonacci(2)), test(8, fibonacci(8)), test(10, fibonacci(10))],
-    starters: {
-      py: '# Print the first n Fibonacci numbers on one line\nn = int(input())\n',
-      js: `${readJs}const n = Number(lines[0])\n`,
-    },
   },
   {
     id: 'word-count',
@@ -237,11 +234,9 @@ export const exercises: Exercise[] = [
     level: 'Medium',
     text: ['Read one line of text. Print how many words it has. Words are parts separated by spaces, and extra spaces do not matter.'],
     hint: 'split() with no argument in Python splits on any run of spaces. In JavaScript use trim().split(/\\s+/).',
+    read: [{ kind: 'line', name: 'text' }],
+    task: 'Print the number of words',
     tests: [test('hello world', 2), test('  one   two three ', 3), test('single', 1), test('a b c d e f', 6)],
-    starters: {
-      py: '# Print the number of words\ntext = input()\n',
-      js: `${readJs}const text = lines[0]\n`,
-    },
   },
   {
     id: 'sort-numbers',
@@ -249,11 +244,9 @@ export const exercises: Exercise[] = [
     level: 'Medium',
     text: ['Read one line of whole numbers separated by spaces. Print them from smallest to largest on one line, again with spaces.'],
     hint: 'Turn each piece into a number before sorting, or 10 will sort before 2 as text.',
+    read: [{ kind: 'numbers', name: 'numbers' }],
+    task: 'Print the numbers from smallest to largest on one line',
     tests: [test('5 3 9 1', '1 3 5 9'), test('10 2 33 4', '2 4 10 33'), test('7', '7'), test('-1 -5 0', '-5 -1 0')],
-    starters: {
-      py: '# Print the numbers sorted\nnumbers = [int(x) for x in input().split()]\n',
-      js: `${readJs}const numbers = lines[0].trim().split(/\\s+/).map(Number)\n`,
-    },
   },
   {
     id: 'times-table',
@@ -261,11 +254,9 @@ export const exercises: Exercise[] = [
     level: 'Medium',
     text: ['Read n. Print its times table from 1 to 10, one line for each, written like this:', '3 x 1 = 3'],
     hint: 'Loop from 1 to 10 and print n, " x ", i, " = " and n * i. An f-string makes this short.',
+    read: [{ kind: 'int', name: 'n' }],
+    task: 'Print the times table of n',
     tests: [test(3, table(3)), test(7, table(7)), test(12, table(12))],
-    starters: {
-      py: '# Print the times table of n\nn = int(input())\n',
-      js: `${readJs}const n = Number(lines[0])\n`,
-    },
   },
 ]
 
@@ -281,4 +272,97 @@ export const same = (got: string, expected: string) => {
       .join('\n')
       .trim()
   return clean(got) === clean(expected)
+}
+
+const identifier = (id: string) =>
+  id
+    .split('-')
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join('')
+
+/** The file of an exercise. Java wants the class name in it, so it gets CamelCase. */
+export function fileName(exercise: Exercise, lang: Lang) {
+  const extension = LANGS.find((one) => one.id === lang)!.extension
+  return `practice/${lang === 'java' ? identifier(exercise.id) : exercise.id}.${extension}`
+}
+
+const comment = (lang: Lang, text: string) => (lang === 'py' ? `# ${text}` : `// ${text}`)
+
+/** The lines that read the input, one for each thing the program is given */
+function reading(item: Read, index: number, lang: Lang): string {
+  const { name } = item
+  switch (lang) {
+    case 'py':
+      return item.kind === 'line' ? `${name} = input()` : item.kind === 'int' ? `${name} = int(input())` : `${name} = [int(x) for x in input().split()]`
+    case 'js':
+      return item.kind === 'line'
+        ? `const ${name} = lines[${index}]`
+        : item.kind === 'int'
+          ? `const ${name} = Number(lines[${index}])`
+          : `const ${name} = lines[${index}].trim().split(/\\s+/).map(Number)`
+    case 'ts':
+      return item.kind === 'line'
+        ? `const ${name}: string = lines[${index}]`
+        : item.kind === 'int'
+          ? `const ${name}: number = Number(lines[${index}])`
+          : `const ${name}: number[] = lines[${index}].trim().split(/\\s+/).map(Number)`
+    case 'php':
+      return item.kind === 'line'
+        ? `$${name} = trim(fgets(STDIN));`
+        : item.kind === 'int'
+          ? `$${name} = (int) trim(fgets(STDIN));`
+          : `$${name} = array_map('intval', preg_split('/\\s+/', trim(fgets(STDIN))));`
+    case 'c':
+      return item.kind === 'line'
+        ? `    char ${name}[256];\n    fgets(${name}, sizeof ${name}, stdin);\n    ${name}[strcspn(${name}, "\\n")] = 0;`
+        : item.kind === 'int'
+          ? `    int ${name};\n    scanf("%d", &${name});`
+          : `    int ${name}[100];\n    int count = 0;\n    while (scanf("%d", &${name}[count]) == 1) count++;`
+    case 'cpp':
+      return item.kind === 'line'
+        ? `    string ${name};\n    getline(cin, ${name});`
+        : item.kind === 'int'
+          ? `    int ${name};\n    cin >> ${name};`
+          : `    vector<int> ${name};\n    int x;\n    while (cin >> x) ${name}.push_back(x);`
+    case 'cs':
+      return item.kind === 'line'
+        ? `string ${name} = Console.ReadLine()!;`
+        : item.kind === 'int'
+          ? `int ${name} = int.Parse(Console.ReadLine()!);`
+          : `int[] ${name} = Console.ReadLine()!.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();`
+    case 'java':
+      return item.kind === 'line'
+        ? `        String ${name} = in.nextLine();`
+        : item.kind === 'int'
+          ? `        int ${name} = in.nextInt();`
+          : `        List<Integer> ${name} = new ArrayList<>();\n        while (in.hasNextInt()) ${name}.add(in.nextInt());`
+  }
+}
+
+/** The code a student starts from: the task as a comment, and the lines that read the input */
+export function starterFor(exercise: Exercise, lang: Lang): string {
+  const { read, task, then } = exercise
+  const body = read.map((item, index) => reading(item, index, lang)).join('\n')
+  const note = then ? `${comment(lang, then)}\n` : ''
+  const hasLine = read.some((item) => item.kind === 'line')
+  const hasList = read.some((item) => item.kind === 'numbers')
+
+  switch (lang) {
+    case 'py':
+      return `${comment(lang, task)}\n${body}\n${note}`
+    case 'js':
+      return `${comment(lang, task)}\nconst lines = require('fs').readFileSync(0, 'utf8').split('\\n')\n${body}\n${note}`
+    case 'ts':
+      return `${comment(lang, task)}\ndeclare const require: any\nconst lines: string[] = require('fs').readFileSync(0, 'utf8').split('\\n')\n${body}\n${note}`
+    case 'php':
+      return `<?php\n${comment(lang, task)}\n${body}\n${note}`
+    case 'c':
+      return `#include <stdio.h>\n${hasLine ? '#include <string.h>\n' : ''}\n${comment(lang, task)}\nint main(void) {\n${body}\n${then ? `    ${comment(lang, then)}\n` : ''}\n    return 0;\n}\n`
+    case 'cpp':
+      return `#include <iostream>\n${hasLine ? '#include <string>\n' : ''}${hasList ? '#include <vector>\n' : ''}using namespace std;\n\n${comment(lang, task)}\nint main() {\n${body}\n${then ? `    ${comment(lang, then)}\n` : ''}\n    return 0;\n}\n`
+    case 'cs':
+      return `using System;\n${hasList ? 'using System.Linq;\n' : ''}\n${comment(lang, task)}\n${body}\n${note}`
+    case 'java':
+      return `import java.util.*;\n\npublic class ${identifier(exercise.id)} {\n    public static void main(String[] args) {\n        ${comment(lang, task)}\n        Scanner in = new Scanner(System.in);\n${body}\n${then ? `        ${comment(lang, then)}\n` : ''}    }\n}\n`
+  }
 }
