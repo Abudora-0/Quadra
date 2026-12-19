@@ -111,9 +111,10 @@ main > .hero { padding-top: 72px; }
   font: 500 15px 'Familjen', sans-serif;
   cursor: pointer;
 }
-.chips img { width: 16px; height: 16px; }
+.chips svg { width: 17px; height: 17px; }
 .chips button:hover { color: var(--text); }
 .chips button[aria-pressed='true'] { background: var(--raised); border-color: var(--strong); color: var(--text); }
+.chips button[aria-pressed='true'] svg { color: var(--accent); }
 
 .panes { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); height: 430px; }
 .editor, .output { display: flex; flex-direction: column; min-height: 0; }
