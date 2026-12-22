@@ -29,7 +29,7 @@ import {
 import { projectState, saveSettings, settings } from './settings.svelte'
 import { ask } from './ui/prompts.svelte'
 import { completeFrom } from './editor/complete'
-import { deleteSql, findEditTarget, updateSql, type EditTarget } from './data/edit'
+import { deleteSql, findEditTarget, lockedBecause, takesNumbers, updateSql, type EditTarget } from './data/edit'
 
 export const data = $state({
   /** Server databases, which only the server knows */
@@ -361,6 +361,7 @@ async function change(sql: string): Promise<string | null> {
   try {
     const report = await api.dbRun(kind, project.root, database(), sql, 1)
     if (report.failed) return report.messages.find((message) => !message.ok)?.text ?? 'The change was not saved.'
+    if (report.messages[0]?.text === '0 rows changed') return 'Nothing was changed, the row is no longer like this. Run the query again.'
     return null
   } catch (error) {
     return String(error)
@@ -369,7 +370,9 @@ async function change(sql: string): Promise<string | null> {
 
 export async function updateCell(result: QueryResult, target: EditTarget, row: number, column: number, value: string | null) {
   const kind = engine()!
-  const numeric = result.columns.map((one) => one.numeric)
+  const locked = lockedBecause(target, result.rows[row], column)
+  if (locked) return locked
+  const numeric = takesNumbers(target, result)
   let sql: string
   try {
     sql = updateSql(kind, target, numeric, result.rows[row], column, value)
@@ -382,7 +385,9 @@ export async function updateCell(result: QueryResult, target: EditTarget, row: n
 }
 
 export async function deleteRow(result: QueryResult, target: EditTarget, row: number) {
-  const numeric = result.columns.map((one) => one.numeric)
+  const locked = lockedBecause(target, result.rows[row], target.keys[0])
+  if (locked) return locked
+  const numeric = takesNumbers(target, result)
   const failed = await change(deleteSql(engine()!, target, numeric, result.rows[row]))
   if (!failed) {
     result.rows.splice(row, 1)

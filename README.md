@@ -110,6 +110,10 @@ The code is in `src/` (Svelte and TypeScript), `src-tauri/` (Rust) and `site/` (
 - There is no language server, so completion covers common cases only.
 - Windows only.
 
+## Help test it
+
+[docs/TESTING.md](docs/TESTING.md) has ten things to try in about 30 minutes, and how to report what goes wrong.
+
 ## Credits
 
 Diagram editing uses parts of [draw.io](https://github.com/jgraph/drawio) under the Apache License 2.0. EJS (Apache 2.0) renders `.ejs` pages, and the file and language icons are line drawings from the [Catppuccin icon set](https://github.com/catppuccin/vscode-icons) (MIT), with a few more drawn for Quadra. The editor is [CodeMirror](https://codemirror.net), the shell is [Tauri](https://tauri.app), and the fonts are Familjen Grotesk and Spline Sans Mono under the SIL Open Font License.

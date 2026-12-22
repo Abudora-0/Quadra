@@ -13,6 +13,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
 use tauri::ipc::Channel;
 use tauri::State;
 
@@ -57,6 +58,16 @@ impl Config {
             paths::write_atomic(&path, &serde_json::to_vec_pretty(self)?)
         };
         write().map_err(|error: io::Error| format!("Could not save the pack settings: {error}"))
+    }
+
+    /// Read, change and save as one step. A copy read before a long download
+    /// would overwrite whatever was chosen while it ran.
+    fn change(edit: impl FnOnce(&mut Config)) -> Result<(), String> {
+        static TURN: Mutex<()> = Mutex::new(());
+        let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut config = Config::load();
+        edit(&mut config);
+        config.save()
     }
 
     fn dir(&self) -> PathBuf {
@@ -219,19 +230,19 @@ pub fn detect_installs() -> BTreeMap<&'static str, Found> {
 #[tauri::command(async)]
 pub fn use_existing_install(id: String) -> Result<(), String> {
     let pack = pack(&id)?;
-    let mut config = Config::load();
     // Searched again here, so the interface never decides which file gets run
-    let found = detect::find(pack.id, &own_folders(&config))
+    let found = detect::find(pack.id, &own_folders(&Config::load()))
         .ok_or("That install is no longer on this PC.")?;
-    config.external.insert(id, found);
-    config.save()
+    Config::change(|config| {
+        config.external.insert(id, found);
+    })
 }
 
 #[tauri::command]
 pub fn forget_existing_install(id: String) -> Result<(), String> {
-    let mut config = Config::load();
-    config.external.remove(&id);
-    config.save()
+    Config::change(|config| {
+        config.external.remove(&id);
+    })
 }
 
 #[tauri::command]
@@ -241,13 +252,13 @@ pub async fn install_pack(id: String, progress: Channel<Progress>) -> Result<(),
     CANCEL.store(false, Ordering::SeqCst);
     let task = tauri::async_runtime::spawn_blocking(move || {
         let _busy = busy;
-        let mut config = Config::load();
-        let dir = config.dir();
+        let dir = Config::load().dir();
         let bytes = download::install(pack, &dir, &progress)?;
         record(&dir, pack, Some(bytes))?;
         // Installing the pack means the user wants it over another install
-        config.external.remove(pack.id);
-        config.save()
+        Config::change(|config| {
+            config.external.remove(pack.id);
+        })
     });
     task.await.map_err(|error| error.to_string())?
 }
@@ -304,13 +315,13 @@ pub fn remove_pack(
 
 #[tauri::command(async)]
 pub fn set_pack_options(use_existing: bool, portable: bool) -> Result<(), String> {
-    let mut config = Config::load();
-    if portable && !config.dir().starts_with(paths::app_dir()) {
+    if portable && !Config::load().dir().starts_with(paths::app_dir()) {
         return Err("Move the packs back inside the Quadra folder first.".into());
     }
-    config.use_existing = use_existing;
-    config.portable = portable;
-    config.save()
+    Config::change(|config| {
+        config.use_existing = use_existing;
+        config.portable = portable;
+    })
 }
 
 /// Remove deletes pack folders, so packs never share a folder with other files.
@@ -383,7 +394,7 @@ pub fn set_packs_dir(
     // Their program files are about to move
     maria.stop();
     mongo.stop();
-    let mut config = Config::load();
+    let config = Config::load();
     let from = config.dir();
     let to = match path.map(PathBuf::from) {
         Some(chosen) if chosen != default_dir() && chosen != from => destination(&chosen),
@@ -401,11 +412,12 @@ pub fn set_packs_dir(
     }
 
     move_packs(&from, &to, || {
-        config.dir = (to != default_dir()).then(|| {
-            let relative = to.strip_prefix(paths::app_dir()).unwrap_or(&to);
-            relative.to_string_lossy().into_owned()
-        });
-        config.save()
+        Config::change(|config| {
+            config.dir = (to != default_dir()).then(|| {
+                let relative = to.strip_prefix(paths::app_dir()).unwrap_or(&to);
+                relative.to_string_lossy().into_owned()
+            });
+        })
     })
 }
 

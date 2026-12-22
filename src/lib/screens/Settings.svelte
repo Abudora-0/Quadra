@@ -4,6 +4,7 @@
   import { onMount } from 'svelte'
   import ToolFrame from '../frame/ToolFrame.svelte'
   import { FONT_SIZES, prefs, resetPrefs, setPref, type ThemeChoice } from '../prefs.svelte'
+  import { api } from '../api'
   import Icon from '../ui/Icon.svelte'
   import { ask } from '../ui/prompts.svelte'
   import Toggle from '../ui/Toggle.svelte'
@@ -42,10 +43,23 @@
         ['Ctrl+Shift+F', 'Search in every file'],
         ['Ctrl+F', 'Find in this file'],
         ['Ctrl+Shift+[ and ]', 'Fold and unfold code'],
-        ['Ctrl+`', 'Show or hide the terminal'],
+        ['Ctrl+`', 'Go to the terminal'],
       ],
     },
   ]
+
+  let problem = $state('')
+
+  /** A new issue on GitHub with the questions filled in. Nothing is sent until the user posts it there. */
+  async function reportProblem() {
+    const body = `**What I did**\n\n\n**What happened**\n\n\n**What I expected**\n\n\nQuadra ${version}`
+    problem = ''
+    try {
+      await api.openReleasePage(`https://github.com/Abudora-0/Quadra/issues/new?body=${encodeURIComponent(body)}`)
+    } catch (error) {
+      problem = String(error)
+    }
+  }
 
   async function reset() {
     const yes = await ask({
@@ -162,7 +176,11 @@
           Quadra {version}. Code, databases, diagrams and live preview in one light window. Free and open source under the
           MIT licence. Quadra has no accounts, no telemetry and no ads, and everything it saves stays in its own folder.
         </p>
-        <button class="btn" onclick={reset}>Reset settings</button>
+        <div class="buttons">
+          <button class="btn" onclick={reportProblem} title="Opens a new issue on GitHub in your browser">Report a problem</button>
+          <button class="btn" onclick={reset}>Reset settings</button>
+        </div>
+        {#if problem}<p class="error" role="alert">{problem}</p>{/if}
       </section>
     </div>
   </main>
@@ -182,6 +200,14 @@
     margin: 0;
     font-size: 30px;
     line-height: 36px;
+  }
+  .buttons {
+    display: flex;
+    gap: 8px;
+  }
+  .error {
+    margin: 10px 0 0;
+    color: var(--danger);
   }
   .intro {
     margin: 4px 0 8px;

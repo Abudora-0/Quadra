@@ -28,6 +28,7 @@
   import { dialog } from '../ui/prompts.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
   import Icon from '../ui/Icon.svelte'
+  import { reveal } from '../ui/reveal'
 
   let ready = $state(false)
   let frame = $state<HTMLIFrameElement>()
@@ -197,7 +198,13 @@
     <div class="tabs">
       <div class="scroller" role="tablist" aria-label="Web files">
         {#each files as file (file.path)}
-          <button role="tab" aria-selected={file.path === project.active} title={file.path} onclick={() => openFile(file.path)}>
+          <button
+              role="tab"
+              aria-selected={file.path === project.active}
+              title={file.path}
+              onclick={() => openFile(file.path)}
+              {@attach reveal(file.path === project.active)}
+            >
             {file.path}
           </button>
         {/each}

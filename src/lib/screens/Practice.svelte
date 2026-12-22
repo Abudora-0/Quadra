@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isTauri } from '@tauri-apps/api/core'
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import CodeEditor from '../code/CodeEditor.svelte'
   import { exercises, LANGS, type Exercise } from '../exercises/exercises'
   import { languages } from '../theme/themes'
@@ -37,11 +37,13 @@
     detectInstalls()
   })
 
-  // Open the first exercise that is not solved yet, the first time the screen shows
+  // Start with the first exercise that is not solved yet, later go back to the one left open
   $effect(() => {
-    if (!ready || practice.id) return
-    const next = exercises.find((one) => !solved(one.id)) ?? exercises[0]
-    openExercise(next.id)
+    if (!ready) return
+    project.root
+    untrack(() => {
+      if (!editing) openExercise(practice.id || (exercises.find((one) => !solved(one.id)) ?? exercises[0]).id)
+    })
   })
 
   $effect(() => {
@@ -65,7 +67,7 @@
 
 <svelte:window onkeydowncapture={shortcuts} />
 
-<ToolFrame statusLeft="{solvedCount()} of {exercises.length} exercises solved" statusCenter={exercise?.title ?? ''}>
+<ToolFrame statusLeft="{solvedCount()} of {exercises.length} exercises solved in {lang.name}" statusCenter={exercise?.title ?? ''}>
   {#snippet center()}
     <div class="seg" role="group" aria-label="Language">
       {#each LANGS as one}
@@ -93,7 +95,7 @@
 
   <aside aria-label="Exercises">
     <div class="progress">
-      <div class="figures"><strong>{solvedCount()}</strong> of {exercises.length} solved</div>
+      <div class="figures"><strong>{solvedCount()}</strong> of {exercises.length} solved in {lang.name}</div>
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent} aria-label="Exercises solved">
         <span style:width="{percent}%"></span>
       </div>
@@ -352,7 +354,8 @@
   }
   section {
     flex: none;
-    height: 190px;
+    /* Short windows keep more room for the program */
+    height: clamp(110px, 27vh, 190px);
     overflow-y: auto;
     padding: 10px 20px;
     border-top: 1px solid var(--border);

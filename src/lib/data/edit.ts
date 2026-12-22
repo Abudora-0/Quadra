@@ -45,6 +45,25 @@ export function quoteName(engine: EngineId, name: string) {
   return `"${name.replace(/"/g, '""')}"`
 }
 
+/** The grid gets long values cut to 500 characters and binary ones as a size, so neither may be written back. */
+const isPartial = (value: string | null) =>
+  value !== null && (/^<\d+ bytes>$/.test(value) || (value.endsWith('...') && [...value].length === 503))
+
+/** Why this cell cannot be edited in the grid, or null when it can */
+export function lockedBecause(target: EditTarget, row: (string | null)[], column: number) {
+  if (target.keys.some((at) => isPartial(row[at]))) return 'The key of this row is too long to find it again. Change it with an UPDATE statement.'
+  if (isPartial(row[column])) return 'Only part of this value is shown, so editing it here would lose the rest. Change it with an UPDATE statement.'
+  return null
+}
+
+const NUMBER_KIND = /int|real|floa|doub|num|dec|money|bit/i
+
+/** Whether each column takes numbers. One that is all NULL says nothing itself, so its type decides. */
+export const takesNumbers = (target: EditTarget, result: QueryResult) =>
+  result.columns.map((column, at) =>
+    result.rows.every((row) => row[at] === null) ? NUMBER_KIND.test(target.columns[at].kind) : column.numeric,
+  )
+
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i
 
 /** A value as SQL text. Throws a sentence for the user when a number column gets other text. */

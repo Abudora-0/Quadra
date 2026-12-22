@@ -6,7 +6,7 @@
   import { clearOutput, endInput, installAndRun, missingPacks, output, useFoundAndRun, outputText, run, send } from '../run.svelte'
   import { projectState, saveSettings } from '../settings.svelte'
   import { ask } from '../ui/prompts.svelte'
-  import { terminal } from '../terminal.svelte'
+  import { clearTerminal, terminal, transcript, transcriptText } from '../terminal.svelte'
   import TerminalPanel from './TerminalPanel.svelte'
 
   let { onexport }: { onexport: () => void } = $props()
@@ -52,9 +52,11 @@
     if (box && follow) box.scrollTop = box.scrollHeight
   })
 
-  // Ctrl+` asks for the terminal
+  // Ctrl+` asks for the terminal, once each time
   $effect(() => {
-    if (terminal.wake) tab = 'terminal'
+    if (!terminal.wake) return
+    terminal.wake = 0
+    tab = 'terminal'
   })
 
   $effect(() => {
@@ -115,8 +117,12 @@
     })
   }
 
+  // Clear and Copy act on the panel that is showing
+  const inTerminal = $derived(tab === 'terminal')
+  const empty = $derived(inTerminal ? !transcript().length : !segments.length)
+
   async function copy() {
-    await navigator.clipboard.writeText(outputText())
+    await navigator.clipboard.writeText(inTerminal ? transcriptText() : outputText())
     copied = true
     setTimeout(() => (copied = false), 1200)
   }
@@ -137,8 +143,8 @@
       <button role="tab" aria-selected={tab === 'terminal'} onclick={() => (tab = 'terminal')}>Terminal</button>
     </div>
     <div class="tools">
-      <button disabled={!segments.length || run.running} onclick={clearOutput}>Clear</button>
-      <button disabled={!segments.length} onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+      <button disabled={empty || (inTerminal ? terminal.running : run.running)} onclick={inTerminal ? clearTerminal : clearOutput}>Clear</button>
+      <button disabled={empty} onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
       <button disabled={!project.active} title="Code and output as PNG, PDF or SVG" onclick={onexport}>Export as image</button>
     </div>
   </div>

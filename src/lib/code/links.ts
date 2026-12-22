@@ -11,8 +11,9 @@ export interface Piece {
 const EXTENSIONS = 'py|js|mjs|cjs|ts|c|h|cpp|cc|cxx|hpp|cs|java|php|html|htm|css|ejs|sql'
 
 // main.c:3:5   Main.java:3   x.js:12:7   grades.ts(3,5)   File "x.py", line 3   in x.php on line 3
+// A name is only looked for where one can start. Trying from every letter froze the window on a long line.
 const reference = new RegExp(
-  `(?<file>[\\w.\\\\/:~-]*?[\\w-]+\\.(?:${EXTENSIONS}))(?:"?, line (?<a>\\d+)|:(?<b>\\d+)(?::\\d+)?|\\((?<c>\\d+),\\d+\\)| on line (?<d>\\d+))`,
+  `(?<![\\w.\\\\/:~-])(?<file>[\\w.\\\\/:~-]*[\\w-]\\.(?:${EXTENSIONS}))(?:"?, line (?<a>\\d+)|:(?<b>\\d+)(?::\\d+)?|\\((?<c>\\d+),\\d+\\)| on line (?<d>\\d+))`,
   'gi',
 )
 

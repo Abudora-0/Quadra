@@ -21,6 +21,7 @@
   import { dialog } from '../ui/prompts.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
   import Icon from '../ui/Icon.svelte'
+  import { reveal } from '../ui/reveal'
   import LanguageIcon from '../ui/LanguageIcon.svelte'
 
   /** The file being exported as an image, while the dialog is open */
@@ -168,7 +169,7 @@
     <FindDialog />
     <div class="tabs" role="tablist" aria-label="Open files">
       {#each project.tabs as path (path)}
-        <div class="tab" class:current={path === project.active}>
+        <div class="tab" class:current={path === project.active} {@attach reveal(path === project.active)}>
           <button
             role="tab"
             aria-selected={path === project.active}

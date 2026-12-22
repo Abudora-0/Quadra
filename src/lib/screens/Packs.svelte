@@ -91,7 +91,7 @@
   }
 
   const overview = $derived(packs.overview)
-  const installedCount = $derived(overview?.packs.filter((pack) => pack.installed).length ?? 0)
+  const readyCount = $derived(overview?.packs.filter((pack) => pack.installed || pack.external).length ?? 0)
   const total = $derived((overview?.app_bytes ?? 0) + (overview?.packs_bytes ?? 0))
   // The bar is full at 1 GB, or at the total once that is bigger
   const scale = $derived(Math.max(total, 1_000_000_000))
@@ -141,7 +141,6 @@
       return {
         status: 'Using existing install',
         tone: 'good',
-        size: '0 MB',
         button: 'Stop using',
         hint: pack.external.path,
         action: () => stopUsing(row.id),
@@ -237,7 +236,7 @@
 
 <ToolFrame
   statusLeft="Packs are checked against the publisher's checksum before use"
-  statusCenter={overview ? `${installedCount} installed` : ''}
+  statusCenter={overview ? `${readyCount} ready to use` : ''}
 >
   <main>
     <div class="list">

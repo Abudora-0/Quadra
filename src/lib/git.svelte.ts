@@ -29,6 +29,8 @@ export const unstaged = () => git.status?.changes.filter((change) => change.unst
 const pathsOf = (change: Change) => (change.from ? [change.from, change.path] : [change.path])
 
 let latest = 0
+/** The error on screen came from looking, not from something the user did */
+let failedToLook = false
 
 export async function refresh() {
   if (!project.root) return
@@ -47,8 +49,11 @@ export async function refresh() {
     if (!status.merging) git.conflict = null
     if (git.view === 'history' && status.repo) git.commits = await api.gitLog(status.repo)
     await showDiff()
+    if (failedToLook) git.error = ''
+    failedToLook = false
   } catch (error) {
     git.error = String(error)
+    failedToLook = true
   }
 }
 
@@ -104,6 +109,8 @@ async function act(task: (repo: string) => Promise<unknown>, busy = '', touchesF
   if (!repo || git.busy) return
   git.busy = busy || 'working'
   git.error = ''
+  git.notice = ''
+  failedToLook = false
   try {
     if (!(await flushAll())) return
     await task(repo)

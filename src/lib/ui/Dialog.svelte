@@ -5,6 +5,7 @@
   let input = $state<HTMLInputElement>()
   let value = $state('')
   let error = $state('')
+  let busy = $state(false)
 
   const question = $derived(dialog.question)
 
@@ -27,7 +28,14 @@
 
   async function accept(e: SubmitEvent) {
     e.preventDefault()
-    const failed = await question?.submit?.(value.trim()).catch(String)
+    // Enter pressed twice must not do it twice
+    if (busy) return
+    const asked = question
+    busy = true
+    const failed = await asked?.submit?.(value.trim()).catch(String)
+    busy = false
+    // Submitting may have led to another question, which this is not the answer to
+    if (dialog.question !== asked) return
     if (failed) error = failed
     else dialog.answer(true)
   }
@@ -44,7 +52,7 @@
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="buttons">
         <button type="button" class="btn" onclick={() => dialog.answer(false)}>Cancel</button>
-        <button type="submit" class="btn primary" class:danger={question.danger}>{question.confirm}</button>
+        <button type="submit" class="btn primary" class:danger={question.danger} disabled={busy}>{question.confirm}</button>
       </div>
     </form>
   {/if}

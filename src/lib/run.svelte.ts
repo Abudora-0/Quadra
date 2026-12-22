@@ -1,6 +1,7 @@
 /** Running the open file and collecting what it prints. */
 import { api, type Pause, type RunEvent, type Step } from './api'
 import { runnerFor } from './extensions.svelte'
+import { gather } from './gather'
 import { detectInstalls, installPack, packReady, packs, packStatus, refreshPacks, useExisting } from './packs.svelte'
 import { findProblems, type Problem } from './problems'
 import { allFiles, breakpointList, flushAll, openFile, project, report } from './project.svelte'
@@ -51,6 +52,7 @@ export function outputOf(path: string) {
 }
 
 export function clearOutput() {
+  printed.flush()
   segments = []
 }
 
@@ -70,6 +72,8 @@ function append(kind: Kind, text: string) {
   while (size > MAX_CHARS && list.length > 1) size -= list.shift()!.text.length
   segments = list
 }
+
+const printed = gather<Kind>(append)
 
 /** Put a status line on its own row. */
 function appendLine(kind: Kind, text: string) {
@@ -185,12 +189,14 @@ function pythonLibrary() {
 
 function onEvent(event: RunEvent) {
   if (event.type === 'output') {
-    append(event.stream, event.text)
+    printed.push(event.stream, event.text)
     // Compilers list the first mistake first, a crash is explained at the end
     if (run.compiling) errorText = (errorText + event.text).slice(0, 20_000)
     else if (event.stream === 'err') errorText = (errorText + event.text).slice(-8000)
     return
   }
+  // Whatever happened next is shown below the output that came before it
+  printed.flush()
   if (event.type === 'paused') {
     run.paused = event
     run.frame = 0
@@ -214,6 +220,11 @@ function onEvent(event: RunEvent) {
   }
   if (event.code === 0) {
     appendLine('ok', `Finished in ${seconds} s, exit code 0`)
+    return
+  }
+  // It never started, and the reason is already in the output
+  if (event.code === null) {
+    appendLine('fail', 'The program did not run')
     return
   }
   if (crashes[event.code ?? 0]) appendLine('fail', crashes[event.code!])
@@ -254,11 +265,13 @@ export function step(kind: Step) {
 export const stop = () => api.stopRun()
 
 export function send(line: string) {
+  printed.flush()
   append('in', `${line}\n`)
   api.sendInput(`${line}\n`).catch(report)
 }
 
 export function endInput() {
+  printed.flush()
   appendLine('note', 'End of input')
   api.endInput().catch(report)
 }

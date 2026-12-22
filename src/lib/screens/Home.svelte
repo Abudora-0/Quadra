@@ -11,7 +11,7 @@
   import { packs, readableSize } from '../packs.svelte'
   import { initProject, openFile, openProject, project, report } from '../project.svelte'
   import { exercises } from '../exercises/exercises'
-  import { solvedCount } from '../practice.svelte'
+  import { solvedAnywhere } from '../practice.svelte'
   import { settings, type Recent } from '../settings.svelte'
   import { languageFor, languages } from '../theme/themes'
   import { showMenu } from '../ui/contextMenu.svelte'
@@ -168,7 +168,7 @@
         <span class="learn-icon"><Icon name="practice" size={24} /></span>
         <span class="learn-text">
           <span class="learn-title">Learn by doing</span>
-          <span class="learn-sub">{exercises.length} small exercises in eight languages. {solvedCount()} solved so far.</span>
+          <span class="learn-sub">{exercises.length} small exercises in eight languages. {solvedAnywhere()} solved so far.</span>
         </span>
         <span class="link">Practice</span>
       </button>

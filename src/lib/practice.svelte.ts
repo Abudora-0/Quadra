@@ -1,6 +1,6 @@
 /** Practice mode: which exercise is open, and how the last check went. */
 import { api } from './api'
-import { exerciseFor, fileName, LANGS, same, starterFor, type Exercise, type Lang } from './exercises/exercises'
+import { exerciseFor, exercises, fileName, LANGS, same, starterFor, type Exercise, type Lang } from './exercises/exercises'
 import { createEntry, findNode, flushAll, openFile, project, refresh as reloadFiles } from './project.svelte'
 import { saveSettings, settings } from './settings.svelte'
 
@@ -22,8 +22,14 @@ export const practice = $state({
   error: '',
 })
 
-export const solved = (id: string) => !!settings.practice?.[id]
-export const solvedCount = () => Object.keys(settings.practice ?? {}).length
+const solvedKey = (id: string, lang: Lang) => `${lang}/${id}`
+
+/** Solved in this language. Older versions kept only the exercise, which still counts everywhere. */
+export const solved = (id: string, lang = practice.lang) =>
+  !!(settings.practice?.[solvedKey(id, lang)] ?? settings.practice?.[id])
+export const solvedCount = () => exercises.filter((one) => solved(one.id)).length
+/** Solved in any language, for the Home screen */
+export const solvedAnywhere = () => new Set(Object.keys(settings.practice ?? {}).map((key) => key.split('/').pop())).size
 
 export const pathFor = (exercise: Exercise, lang: Lang) => fileName(exercise, lang)
 
@@ -69,14 +75,17 @@ export const packFor = (lang: Lang) => LANGS.find((one) => one.id === lang)!.pac
 export async function check() {
   const exercise = current()
   if (!exercise || practice.checking) return
-  const path = pathFor(exercise, practice.lang)
+  const { lang } = practice
+  const path = pathFor(exercise, lang)
+  // Another exercise may be opened while this one is still being tested
+  const shown = () => practice.id === exercise.id && practice.lang === lang
   practice.checking = true
   Object.assign(practice, { results: [], checked: false, error: '' })
   try {
     if (!(await flushAll())) return
     const results: Result[] = []
-    for (const one of exercise.tests) {
-      const ran = await api.checkRun(project.root, path, one.input)
+    await api.checkRun(project.root, path, exercise.tests.map((one) => one.input), (ran) => {
+      const one = exercise.tests[results.length]
       const problem = ran.timed_out
         ? 'It ran for too long. Is there a loop that never ends?'
         : ran.code !== 0
@@ -89,17 +98,15 @@ export async function check() {
         passed: !problem && same(ran.stdout, one.expected),
         problem,
       })
-      practice.results = [...results]
-      // A program that does not even start fails the same way each time
-      if (problem && !ran.timed_out) break
-    }
-    practice.checked = true
-    if (results.length === exercise.tests.length && results.every((result) => result.passed) && !solved(exercise.id)) {
-      settings.practice = { ...settings.practice, [exercise.id]: Date.now() }
+      if (shown()) practice.results = [...results]
+    })
+    practice.checked = shown()
+    if (results.length === exercise.tests.length && results.every((result) => result.passed) && !solved(exercise.id, lang)) {
+      settings.practice = { ...settings.practice, [solvedKey(exercise.id, lang)]: Date.now() }
       saveSettings()
     }
   } catch (error) {
-    practice.error = String(error)
+    if (shown()) practice.error = String(error)
   } finally {
     practice.checking = false
   }

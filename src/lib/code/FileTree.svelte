@@ -2,6 +2,7 @@
   import type { TreeNode } from '../api'
   import { openFile, project, projectName, refresh } from '../project.svelte'
   import FileIcon from '../ui/FileIcon.svelte'
+  import { reveal } from '../ui/reveal'
   import { languageFor } from '../theme/themes'
   import Icon from '../ui/Icon.svelte'
   import { showMenu, type MenuItem } from '../ui/contextMenu.svelte'
@@ -62,6 +63,7 @@
     <button
       class="row"
       class:active={node.path === project.active}
+      {@attach reveal(node.path === project.active)}
       class:folder={node.dir}
       style:padding-left="{8 + depth * 14}px"
       title={node.path}

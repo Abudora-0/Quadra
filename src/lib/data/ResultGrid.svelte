@@ -2,6 +2,7 @@
   import { tick } from 'svelte'
   import type { QueryResult } from '../api'
   import { deleteRow, editTargetFor, updateCell } from '../data.svelte'
+  import { lockedBecause } from './edit'
   import { showMenu } from '../ui/contextMenu.svelte'
   import { ask } from '../ui/prompts.svelte'
 
@@ -17,9 +18,10 @@
 
   async function begin(row: number, column: number) {
     if (!target) return
+    problem = lockedBecause(target, result.rows[row], column) ?? ''
+    if (problem) return
     editing = { row, column }
     draft = result.rows[row][column] ?? ''
-    problem = ''
     await tick()
     box?.focus()
     box?.select()

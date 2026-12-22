@@ -36,6 +36,7 @@
   import EmptyState from '../ui/EmptyState.svelte'
   import Glyph from '../ui/Glyph.svelte'
   import Icon from '../ui/Icon.svelte'
+  import { reveal } from '../ui/reveal'
   import PackCard from '../ui/PackCard.svelte'
   import { dialog } from '../ui/prompts.svelte'
   import { settings } from '../settings.svelte'
@@ -182,7 +183,13 @@
       <div class="tabs">
         <div class="scroller" role="tablist" aria-label="Query files">
           {#each files as file (file.path)}
-            <button role="tab" aria-selected={file.path === project.active} title={file.path} onclick={() => openFile(file.path)}>
+            <button
+              role="tab"
+              aria-selected={file.path === project.active}
+              title={file.path}
+              onclick={() => openFile(file.path)}
+              {@attach reveal(file.path === project.active)}
+            >
               {file.path}
             </button>
           {/each}

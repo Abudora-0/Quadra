@@ -15,3 +15,10 @@
     <rect {x} {y} {width} {height} rx="0.7" fill="#fff" />
   {/each}
 </svg>
+
+<style>
+  /* Long text beside it must not squeeze it */
+  svg {
+    flex: none;
+  }
+</style>

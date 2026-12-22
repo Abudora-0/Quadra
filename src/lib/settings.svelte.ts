@@ -38,7 +38,7 @@ interface Settings {
   mongoDatabase?: string
   /** How to reach the user's SQL Server. The password is never saved. */
   mssql?: { server: string; windows: boolean; user: string; trust: boolean; database?: string }
-  /** Practice exercises solved, with when */
+  /** Practice exercises solved, as "language/exercise", with when */
   practice?: Record<string, number>
   /** The newest queries run on the Data screen */
   history?: { sql: string; engine: EngineId; at: number }[]

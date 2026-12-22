@@ -41,11 +41,11 @@ const { pause, resume } = input\n\
 input.pause = function () { this.unref?.(); return pause.call(this) }\n\
 input.resume = function () { this.ref?.(); return resume.call(this) }\n";
 
-/// The steps to run `script`. `build` is an empty folder for compiler output.
 const DEBUG_PYTHON: &str = include_str!("debug_python.py");
 const DEBUG_NODE: &str = include_str!("debug_node.cjs");
 const DEBUG_GDB: &str = include_str!("debug_gdb.py");
 
+/// The steps to run `script`. `build` is an empty folder for compiler output.
 /// `debug` puts the language's debugger helper between Quadra and the program.
 pub fn plan(script: &Path, build: &Path, debug: bool) -> Result<Vec<Step>, String> {
     let folder = script.parent().ok_or("The file has no folder.")?;

@@ -9,6 +9,8 @@ export function problemWith(name: string) {
   if (!name) return 'Type a name.'
   if (/[<>:"\\|?*]/.test(name)) return 'A name cannot contain < > : " \\ | ? *'
   if (name.split('/').some((part) => !part || /^\.+$|[. ]$/.test(part))) return 'That name is not allowed.'
+  if (name.split('/').some((part) => /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part))) return 'Windows keeps that name for itself. Pick another one.'
+  if (name.split('/').some((part) => part.length > 120)) return 'That name is too long.'
   return null
 }
 

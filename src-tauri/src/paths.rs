@@ -34,7 +34,6 @@ pub fn inside(root: &str, relative: &str) -> Result<PathBuf, String> {
     Ok(resolve_root(root).join(relative))
 }
 
-/// Write through a temporary file, so a crash never leaves a half written one.
 /// Size of everything in a folder, 0 if it does not exist.
 pub fn folder_bytes(dir: &Path) -> u64 {
     let Ok(entries) = fs::read_dir(dir) else { return 0 };
@@ -48,6 +47,7 @@ pub fn folder_bytes(dir: &Path) -> u64 {
         .sum()
 }
 
+/// Write through a temporary file, so a crash never leaves a half written one.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut name = std::ffi::OsString::from(".");
     name.push(path.file_name().unwrap_or_default());

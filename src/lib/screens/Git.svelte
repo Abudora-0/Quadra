@@ -18,9 +18,15 @@
     initProject().then(refresh)
   })
 
+  const branchNames = () =>
+    api.gitBranches(status!.repo!).catch((error) => {
+      git.error = String(error)
+      return [] as string[]
+    })
+
   async function branches(event: MouseEvent) {
     const button = (event.currentTarget as HTMLElement).getBoundingClientRect()
-    const names = await api.gitBranches(status!.repo!)
+    const names = await branchNames()
     showMenu(new MouseEvent('click', { clientX: button.left, clientY: button.bottom + 6 }), [
       ...names.map((name) => ({ label: name, hint: name === status!.branch ? 'Current' : '', run: () => switchTo(name) })),
       { label: 'New branch…', run: newBranch },
@@ -43,7 +49,7 @@
   }
 
   async function mergeFrom(at: MouseEvent) {
-    const names = (await api.gitBranches(status!.repo!)).filter((name) => name !== status!.branch)
+    const names = (await branchNames()).filter((name) => name !== status!.branch)
     if (!names.length) {
       git.error = 'There is no other branch to merge in.'
       return
@@ -356,17 +362,17 @@
     flex: none;
     text-align: center;
     font: 600 11px var(--mono);
-    color: #f5b93a;
+    color: var(--syn-number);
   }
   .badge.A {
-    color: #5fd07a;
+    color: var(--syn-string);
   }
   .badge.D,
   .badge.U {
     color: var(--danger);
   }
   .badge.R {
-    color: #60cdff;
+    color: var(--syn-function);
   }
   .act {
     width: 26px;

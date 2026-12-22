@@ -87,6 +87,19 @@
     border-radius: 0 3px 3px 0;
     background: var(--accent);
   }
+  /* Eight buttons have to fit the smallest window */
+  @media (max-height: 640px) {
+    nav {
+      padding: 8px 0;
+    }
+    .group {
+      gap: 2px;
+    }
+    button {
+      height: 52px;
+      gap: 4px;
+    }
+  }
   .badge {
     position: absolute;
     top: 8px;

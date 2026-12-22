@@ -205,6 +205,14 @@ export interface SearchHit {
   after: string
 }
 
+/** How one run of a practice check went */
+export interface Checked {
+  stdout: string
+  stderr: string
+  code: number | null
+  timed_out: boolean
+}
+
 export const api = {
   searchFiles: (root: string, query: string, caseSensitive: boolean, wholeWord: boolean, regex: boolean) =>
     invoke<{ hits: SearchHit[]; files: number; more: boolean }>('search_files', { root, query, caseSensitive, wholeWord, regex }),
@@ -282,9 +290,9 @@ export const api = {
   sendInput: (text: string) => invoke<void>('send_input', { text }),
   endInput: () => invoke<void>('end_input'),
   stopRun: () => invoke<void>('stop_run'),
-  /** Runs a file once on this input, for the practice checks */
-  checkRun: (root: string, path: string, input: string) =>
-    invoke<{ stdout: string; stderr: string; code: number | null; timed_out: boolean }>('check_run', { root, path, input }),
+  /** Builds a file once and runs it on each input, for the practice checks */
+  checkRun: (root: string, path: string, inputs: string[], onResult: (result: Checked) => void) =>
+    invoke<void>('check_run', { root, path, inputs, results: channel(onResult) }),
 
   terminalCd: (root: string, cwd: string, target: string) => invoke<string>('terminal_cd', { root, cwd, target }),
   terminalRun: (root: string, cwd: string, line: string, onEvent: (event: TerminalEvent) => void) =>

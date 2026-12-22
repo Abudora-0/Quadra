@@ -12,6 +12,8 @@ import { languageFor } from './theme/themes'
 const SAVE_DELAY_MS = 400
 
 export interface Doc {
+  /** The project it belongs to, which may no longer be the open one when a save lands */
+  root: string
   path: string
   state: EditorState
   bom: boolean
@@ -88,6 +90,8 @@ export async function openProject(root: string) {
   if (!(await flushAll())) return
   if (root === DEFAULT_ROOT) await api.ensureProject(root)
   const tree = await api.listTree(root)
+  // Typed while the folder was being read
+  if (!(await flushAll())) return
 
   docs.clear()
   project.root = root
@@ -109,8 +113,10 @@ export async function openProject(root: string) {
 
 async function load(path: string) {
   if (docs.has(path)) return
-  const file = await api.readFile(project.root, path)
+  const root = project.root
+  const file = await api.readFile(root, path)
   const doc: Doc = {
+    root,
     path,
     state: undefined as unknown as EditorState,
     bom: file.bom,
@@ -204,7 +210,7 @@ function save(doc: Doc): Promise<void> {
     if (!doc.dirty) return
     const written = doc.state.doc
     try {
-      await api.writeFile(project.root, doc.path, { text: written.toString(), bom: doc.bom, crlf: doc.crlf })
+      await api.writeFile(doc.root, doc.path, { text: written.toString(), bom: doc.bom, crlf: doc.crlf })
       if (doc.state.doc === written) doc.dirty = false
       project.unsaved = [...docs.values()].some((other) => other.dirty)
       project.saves++
@@ -295,9 +301,13 @@ export async function deleteEntry(path: string) {
 
 /** Pick up changes made by other programs while Quadra was in the background. */
 export async function refresh() {
-  if (!project.root) return
+  const root = project.root
+  if (!root) return
   try {
-    project.tree = await api.listTree(project.root)
+    const tree = await api.listTree(root)
+    // Another project was opened while this one was being read
+    if (root !== project.root) return
+    project.tree = tree
   } catch (error) {
     report(error)
     return
@@ -308,7 +318,7 @@ export async function refresh() {
       drop(doc.path)
       continue
     }
-    const file = await api.readFile(project.root, doc.path).catch(() => null)
+    const file = await api.readFile(doc.root, doc.path).catch(() => null)
     if (!file || doc.dirty || file.text === doc.state.doc.toString()) continue
     Object.assign(doc, { bom: file.bom, crlf: file.crlf, state: newState(doc, file.text) })
     project.version++

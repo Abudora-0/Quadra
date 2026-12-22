@@ -8,12 +8,15 @@ use std::io::Write;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::thread;
 
 /// Enough for any real change, and keeps a huge one from freezing the window
 const MAX_DIFF: usize = 400_000;
 const MAX_CHANGES: usize = 500;
 /// A repository can name programs for Git to run. Looking at one must not run them.
 const SAFE_DIFF: [&str; 3] = ["--no-color", "--no-ext-diff", "--no-textconv"];
+/// Without this "[id].js" is a pattern, and discarding it would delete "i.js" and "d.js" too
+const EXACT: &str = "--literal-pathspecs";
 
 fn executable() -> Option<PathBuf> {
     let on_path = env::var_os("PATH").map(|path| env::split_paths(&path).collect::<Vec<_>>());
@@ -37,6 +40,8 @@ fn output(folder: &Path, args: &[&str], input: Option<&str>) -> Result<Output, S
         // There is no console to answer in, so ask nothing there
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_EDITOR", "true")
+        // Looking at the status must not lock out a stage or commit at the same moment
+        .env("GIT_OPTIONAL_LOCKS", "0")
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -144,20 +149,30 @@ fn status(root: &Path) -> Result<Status, String> {
     if !status.installed {
         return Ok(status);
     }
-    let found = output(root, &["rev-parse", "--show-toplevel"], None)?;
+    // Starting Git is the slow part, so each run answers as much as it can
+    let found = output(root, &["rev-parse", "--show-toplevel", "--git-path", "MERGE_HEAD"], None)?;
     if !found.status.success() {
         let error = String::from_utf8_lossy(&found.stderr);
         // Anything else, such as a folder owned by another user, is worth showing
         return if error.contains("not a git repository") { Ok(status) } else { Err(error.trim().to_string()) };
     }
-    let top = PathBuf::from(String::from_utf8_lossy(&found.stdout).trim());
+    let text = String::from_utf8_lossy(&found.stdout);
+    let mut lines = text.lines();
+    let top = PathBuf::from(lines.next().unwrap_or_default());
+    status.merging = lines.next().is_some_and(|path| root.join(path).is_file());
     status.own = top.canonicalize().ok() == root.canonicalize().ok();
-    let listing = git(&top, &["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"])?;
-    parse_status(&listing, &mut status);
-    status.remote = !git(&top, &["remote"])?.trim().is_empty();
-    let configured = |key| git(&top, &["config", key]).is_ok();
+    let (listing, config) = thread::scope(|scope| {
+        // Fails when none of these is set, which is an answer too
+        let config = scope.spawn(|| {
+            git(&top, &["config", "--name-only", "--get-regexp", r"^(user\.(name|email)|remote\..*\.url)$"]).unwrap_or_default()
+        });
+        let listing = git(&top, &["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"]);
+        (listing, config.join().unwrap_or_default())
+    });
+    parse_status(&listing?, &mut status);
+    let configured = |key| config.lines().any(|line| line == key);
     status.identity = configured("user.name") && configured("user.email");
-    status.merging = merge_in_progress(&top);
+    status.remote = config.lines().any(|line| line.starts_with("remote."));
     status.repo = Some(top.to_string_lossy().replace('/', "\\"));
     Ok(status)
 }
@@ -193,7 +208,7 @@ pub fn git_diff(repo: String, path: String, staged: bool, untracked: bool) -> Re
         }
     } else {
         let cached: &[&str] = if staged { &["--cached"] } else { &[] };
-        git(folder, &[&["diff"], cached, &SAFE_DIFF[..], &["--", &path]].concat())?
+        git(folder, &[&[EXACT, "diff"], cached, &SAFE_DIFF[..], &["--", &path]].concat())?
     };
     Ok(limit(text))
 }
@@ -207,21 +222,19 @@ fn limit(mut text: String) -> String {
     text
 }
 
-fn with_paths<'a>(args: &[&'a str], paths: &'a [String]) -> Vec<&'a str> {
-    args.iter().copied().chain(["--"]).chain(paths.iter().map(String::as_str)).collect()
-}
-
 #[tauri::command(async)]
 pub fn git_stage(repo: String, paths: Vec<String>, stage: bool) -> Result<(), String> {
-    let args: &[&str] = if stage { &["add", "-A"] } else { &["reset", "-q"] };
-    git(Path::new(&repo), &with_paths(args, &paths)).map(drop)
+    let action: &[&str] = if stage { &["add", "-A"] } else { &["reset", "-q"] };
+    // Read from input, a few hundred paths are too long for a command line
+    let args = [&[EXACT], action, &["--pathspec-from-file=-", "--pathspec-file-nul"]].concat();
+    checked(output(Path::new(&repo), &args, Some(&paths.join("\0")))?).map(drop)
 }
 
 /// Throw away what is not staged. A file Git does not know yet is deleted.
 #[tauri::command(async)]
 pub fn git_discard(repo: String, path: String, untracked: bool) -> Result<(), String> {
     let args: &[&str] = if untracked { &["clean", "-f", "-q"] } else { &["checkout", "-q"] };
-    git(Path::new(&repo), &with_paths(args, &[path])).map(drop)
+    git(Path::new(&repo), &[&[EXACT], args, &["--", &path]].concat()).map(drop)
 }
 
 #[tauri::command(async)]
@@ -394,8 +407,11 @@ pub fn git_resolve(repo: String, path: String, text: String) -> Result<(), Strin
     if text.lines().any(|line| line.starts_with("<<<<<<< ") || line.starts_with(">>>>>>> ")) {
         return Err("Some conflicts are still open in this file.".into());
     }
+    // The view works with \n, the file keeps the line endings it had
+    let crlf = std::fs::read_to_string(&file).is_ok_and(|old| old.contains("\r\n"));
+    let text = if crlf { text.replace('\n', "\r\n") } else { text };
     std::fs::write(&file, text).map_err(|error| format!("Could not save {path}: {error}"))?;
-    git(Path::new(&repo), &["add", "--", &path]).map(drop)
+    git(Path::new(&repo), &[EXACT, "add", "--", &path]).map(drop)
 }
 
 // ---- clone ----
@@ -497,6 +513,24 @@ mod tests {
         git_discard(repo.clone(), "junk.txt".into(), true).unwrap();
         assert!(status(&root).unwrap().changes.is_empty());
 
+        // Brackets in a name are not a pattern, other files are left alone
+        for name in ["[id].js", "i.js", "d.js"] {
+            write(name, "x");
+        }
+        git_discard(repo.clone(), "[id].js".into(), true).unwrap();
+        assert!(!root.join("[id].js").exists() && root.join("i.js").exists() && root.join("d.js").exists());
+        fs::remove_file(root.join("i.js")).unwrap();
+        fs::remove_file(root.join("d.js")).unwrap();
+
+        // More paths than fit on a Windows command line
+        let many: Vec<String> = (0..500).map(|i| format!("{}-{i}.txt", "long-name".repeat(9))).collect();
+        many.iter().for_each(|name| write(name, "x"));
+        git_stage(repo.clone(), many.clone(), true).unwrap();
+        assert!(status(&root).unwrap().changes.iter().all(|change| change.staged == Some('A')));
+        git_stage(repo.clone(), many.clone(), false).unwrap();
+        assert!(status(&root).unwrap().changes.iter().all(|change| change.staged.is_none()));
+        many.iter().for_each(|name| fs::remove_file(root.join(name)).unwrap());
+
         fs::rename(root.join("a file.txt"), root.join("b.txt")).unwrap();
         git_stage(repo.clone(), vec!["a file.txt".into(), "b.txt".into()], true).unwrap();
         let renamed = &status(&root).unwrap().changes[0];
@@ -538,6 +572,10 @@ mod tests {
         assert_eq!(git_merge(repo.clone(), "feature".into()).unwrap(), "conflicts");
         let clashing = status(&root).unwrap();
         assert!(clashing.merging && clashing.changes[0].unstaged == Some('U'));
+        // A project may be a folder inside the repository
+        fs::create_dir(root.join("inner")).unwrap();
+        assert!(status(&root.join("inner")).unwrap().merging);
+        fs::remove_dir(root.join("inner")).unwrap();
         let text = git_conflict_text(repo.clone(), "b.txt".into()).unwrap();
         assert!(text.contains("<<<<<<<") && text.contains("feature side") && text.contains("main side"));
         assert!(git_resolve(repo.clone(), "b.txt".into(), text).is_err());

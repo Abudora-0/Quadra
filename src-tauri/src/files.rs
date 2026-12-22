@@ -31,8 +31,21 @@ pub struct FileText {
     crlf: bool,
 }
 
+/// Windows' own words end in "(os error 5)", which helps nobody.
 fn message(error: std::io::Error) -> String {
-    error.to_string()
+    use std::io::ErrorKind::*;
+    let known = match (error.kind(), error.raw_os_error()) {
+        (_, Some(32 | 33)) => "Another program is using this file. Close it there and try again.",
+        (_, Some(123 | 206)) => "Windows does not allow that name.",
+        (NotFound, _) => "It is no longer there. It may have been moved or deleted.",
+        (PermissionDenied, _) => "Windows did not allow it. The file may be read-only or open in another program.",
+        (StorageFull, _) => "The disk is full.",
+        _ => {
+            let text = error.to_string();
+            return text.split(" (os error").next().unwrap_or(&text).to_string();
+        }
+    };
+    known.into()
 }
 
 /// Create the folder, with a starter program if it is new.
@@ -200,6 +213,14 @@ mod tests {
         let file = decode(original.clone()).unwrap();
         assert_eq!(file.text, "a = 1\nb = 2\n");
         assert_eq!(encode(&file.text, file.bom, file.crlf), original);
+    }
+
+    #[test]
+    fn errors_read_like_sentences() {
+        for code in [2, 5, 32, 123, 1117] {
+            let text = message(std::io::Error::from_raw_os_error(code));
+            assert!(text.ends_with('.') && !text.contains("os error"), "{text}");
+        }
     }
 
     #[test]
