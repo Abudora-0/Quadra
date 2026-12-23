@@ -62,6 +62,10 @@ There is a MERN template that installs its packages for you, and extensions: fol
 
 ## How it works
 
+<p align="center">
+  <img src="docs/how-it-works.svg" alt="Quadra looks for the compiler, downloads and checks a pack if it is missing, runs your program with live output, and reloads the page preview as you type.">
+</p>
+
 1. When you press Run, Quadra looks for the compiler or runtime on your PC. If there is none, it offers the matching pack, downloads it from its publisher and checks it against a fixed checksum before unpacking.
 2. Your program is built into a separate folder, so compiled files never land beside your source. Its output appears line by line, and you can type input into the same panel.
 3. MariaDB and MongoDB start the first time you use them and stop after ten idle minutes or when Quadra closes. SQLite is built into the app.

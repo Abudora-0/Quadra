@@ -40,6 +40,10 @@ Em vez de instalar um programa para cada aula prática, o Quadra junta tudo em u
 
 ## Como funciona
 
+<p align="center">
+  <img src="../../docs/how-it-works.svg" alt="Quadra: Como funciona">
+</p>
+
 1. O Quadra procura o compilador no seu PC, ou baixa o pacote e confere.
 2. O programa é compilado em uma pasta separada, e a saída aparece ao vivo.
 3. Os servidores de banco iniciam quando preciso e param após dez minutos sem uso.

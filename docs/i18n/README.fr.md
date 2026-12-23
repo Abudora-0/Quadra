@@ -40,6 +40,10 @@ Au lieu d'installer un programme par TP, Quadra réunit tout dans une fenêtre. 
 
 ## Comment ça marche
 
+<p align="center">
+  <img src="../../docs/how-it-works.svg" alt="Quadra: Comment ça marche">
+</p>
+
 1. Quadra cherche le compilateur sur votre PC, ou télécharge son paquet et le vérifie.
 2. Le programme est compilé dans un dossier à part et la sortie s'affiche en direct.
 3. Les serveurs de bases de données démarrent au besoin et s'arrêtent après dix minutes d'inactivité.

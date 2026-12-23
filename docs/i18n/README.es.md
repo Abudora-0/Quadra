@@ -40,6 +40,10 @@ En lugar de instalar un programa para cada práctica, Quadra lo reúne en una ve
 
 ## Cómo funciona
 
+<p align="center">
+  <img src="../../docs/how-it-works.svg" alt="Quadra: Cómo funciona">
+</p>
+
 1. Quadra busca el compilador en tu PC, o descarga su paquete y lo verifica.
 2. El programa se compila en una carpeta aparte y la salida aparece en vivo.
 3. Los servidores de bases de datos arrancan cuando hacen falta y paran tras diez minutos sin uso.
