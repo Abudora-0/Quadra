@@ -35,8 +35,8 @@
 
 ## ماذا يفعل
 
-- Python وC وC++ وC# وJava وJavaScript وTypeScript وPHP.
-- SQLite وMySQL وMongoDB مع قواعد بيانات للتدرب.
+- ‏Python وC وC++ وC# وJava وJavaScript وTypeScript وPHP.
+- ‏SQLite وMySQL وMongoDB مع قواعد بيانات للتدرب.
 - مخططات انسيابية وUML وER وغيرها.
 - مصحح أخطاء وGit و17 تمرينًا قصيرًا.
 
@@ -48,7 +48,7 @@
 
 ## التثبيت
 
-[نزّل ملف التثبيت وشغّله](https://quadra-desk.vercel.app/download). الملف غير موقّع رقميًا، لذلك قد يحذّرك Windows SmartScreen في المرة الأولى. اختر **مزيد من المعلومات** ثم **التشغيل على أي حال**.
+‏[نزّل ملف التثبيت وشغّله](https://quadra-desk.vercel.app/download). الملف غير موقّع رقميًا، لذلك قد يحذّرك Windows SmartScreen في المرة الأولى. اختر **مزيد من المعلومات** ثم **التشغيل على أي حال**.
 
 حجم التطبيق نحو 7 ميغابايت. المترجمات وقواعد البيانات حزم منفصلة.
 
