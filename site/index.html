@@ -19,7 +19,7 @@
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="titlebar">
-    <a class="brand" href="#top">
+    <a class="brand" href="./">
       <svg width="28" height="28" viewBox="8 7 104 104" aria-hidden="true"><path d="M67.07,87.26A34,34 0 1 1 93.26,61.07" fill="none" stroke="#F2F2F3" stroke-width="16"/><rect x="84" y="76" width="16" height="30" rx="3" fill="#60CDFF"/></svg>
       <span>quadra</span>
     </a>
@@ -28,10 +28,10 @@
       <a href="#more">Debug and Git</a>
       <a href="#export">Export</a>
       <a href="#size">Size</a>
-      <a href="#download">Download</a>
+      <a class="keep" href="/docs">Docs</a>
     </nav>
     <a class="github" href="https://github.com/Abudora-0/Quadra">GitHub</a>
-    <a class="run" href="https://github.com/Abudora-0/Quadra/releases/latest/download/Quadra-Setup.exe">
+    <a class="run" href="/download">
       <svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true"><path d="M1 1l9 5-9 5z" fill="currentColor"/></svg>
       Get it
     </a>
@@ -44,8 +44,8 @@
         <div>
           <p>Quadra is a free Windows app for university coursework. Write, run and debug code, query a database, draw the ER diagram and watch your web page update, without touching PATH.</p>
           <p class="actions">
-            <a class="button solid" href="https://github.com/Abudora-0/Quadra/releases/latest/download/Quadra-Setup.exe">Download for Windows</a>
-            <a class="button" href="https://github.com/Abudora-0/Quadra/releases/latest/download/Quadra-portable.zip">Portable zip</a>
+            <a class="button solid" href="/download">Download for Windows</a>
+            <a class="button" href="/download/portable">Portable zip</a>
           </p>
           <p class="fine">Version 0.2.2, about 7 MB, Windows 10 or later (64-bit)</p>
         </div>
@@ -174,14 +174,14 @@
         <div>
           <h3>Setup file</h3>
           <p>Installs for your user account, with Start menu shortcuts and an uninstaller. It asks for no admin rights and writes nothing to the registry.</p>
-          <a class="button solid" href="https://github.com/Abudora-0/Quadra/releases/latest/download/Quadra-Setup.exe">Download Quadra-Setup.exe</a>
+          <a class="button solid" href="/download">Download Quadra-Setup.exe</a>
           <p class="fine">6.8 MB</p>
           <p class="hash">SHA-256 <code>7766b8fbb313562ee6e66833f99ac2d120573f40dc456e2b2178432c845590a5</code></p>
         </div>
         <div>
           <h3>Portable zip</h3>
           <p>Unzip it anywhere, including a USB drive, and start Quadra.exe. Turn on Portable mode on the Packs screen before you move it between PCs.</p>
-          <a class="button" href="https://github.com/Abudora-0/Quadra/releases/latest/download/Quadra-portable.zip">Download Quadra-portable.zip</a>
+          <a class="button" href="/download/portable">Download Quadra-portable.zip</a>
           <p class="fine">7.6 MB</p>
           <p class="hash">SHA-256 <code>0cde2b1ed376a19badb7a4e8d57627fbb36d1fd29c37dd15fe2b42bbfd71eaae</code></p>
         </div>
@@ -202,13 +202,19 @@
 
   <footer>
     <div class="tiles">
-      <a href="https://github.com/Abudora-0/Quadra/releases/latest"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#2F7DF6"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M4.4 3.9L2.4 6.5L4.4 9.1M8.6 3.9L10.6 6.5L8.6 9.1M7.4 3.2L5.6 9.8"/></svg><strong>Download</strong><span>Latest release</span></a>
+      <a href="/download"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#2F7DF6"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M4.4 3.9L2.4 6.5L4.4 9.1M8.6 3.9L10.6 6.5L8.6 9.1M7.4 3.2L5.6 9.8"/></svg><strong>Download</strong><span>Setup file, 7 MB</span></a>
       <a href="https://github.com/Abudora-0/Quadra"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#8B5CF6"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M10 3.8L9.93 4.07L9.73 4.34L9.41 4.58L8.97 4.79L8.44 4.96L7.84 5.09L7.18 5.17L6.5 5.2L5.82 5.17L5.16 5.09L4.56 4.96L4.03 4.79L3.59 4.58L3.27 4.34L3.07 4.07L3 3.8L3.07 3.53L3.27 3.26L3.59 3.02L4.03 2.81L4.56 2.64L5.16 2.51L5.82 2.43L6.5 2.4L7.18 2.43L7.84 2.51L8.44 2.64L8.97 2.81L9.41 3.02L9.73 3.26L9.93 3.53L10 3.8M3 3.8L3 9.2M10 3.8L10 9.2M10 6.5L9.98 6.64L9.93 6.77L9.85 6.91L9.73 7.04L9.59 7.16L9.41 7.28L9.21 7.39L8.97 7.49L8.72 7.58L8.44 7.66L8.15 7.73L7.84 7.79L7.52 7.84L7.18 7.87L6.84 7.89L6.5 7.9L6.16 7.89L5.82 7.87L5.48 7.84L5.16 7.79L4.85 7.73L4.56 7.66L4.28 7.58L4.03 7.49L3.79 7.39L3.59 7.28L3.41 7.16L3.27 7.04L3.15 6.91L3.07 6.77L3.02 6.64L3 6.5M10 9.2L9.98 9.34L9.93 9.47L9.85 9.61L9.73 9.74L9.59 9.86L9.41 9.98L9.21 10.09L8.97 10.19L8.72 10.28L8.44 10.36L8.15 10.43L7.84 10.49L7.52 10.54L7.18 10.57L6.84 10.59L6.5 10.6L6.16 10.59L5.82 10.57L5.48 10.54L5.16 10.49L4.85 10.43L4.56 10.36L4.28 10.28L4.03 10.19L3.79 10.09L3.59 9.98L3.41 9.86L3.27 9.74L3.15 9.61L3.07 9.47L3.02 9.34L3 9.2"/></svg><strong>Source</strong><span>Read it on GitHub</span></a>
       <a href="https://github.com/Abudora-0/Quadra/issues"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#D08700"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M6.5 5L6.5 6.6M3.9 8L3.9 6.6L9.1 6.6L9.1 8"/><rect x="4.5" y="2.4" width="4" height="2.8" rx="0.7" fill="#fff"/><rect x="2.1" y="8" width="3.6" height="2.8" rx="0.7" fill="#fff"/><rect x="7.3" y="8" width="3.6" height="2.8" rx="0.7" fill="#fff"/></svg><strong>Report a bug</strong><span>Or ask for a feature</span></a>
       <a href="#top"><svg viewBox="0 0 13 13" aria-hidden="true"><rect width="13" height="13" rx="3.6" fill="#E8622C"/><path fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M10.5 6.5L10.42 7.28L10.2 8.03L9.83 8.72L9.33 9.33L8.72 9.83L8.03 10.2L7.28 10.42L6.5 10.5L5.72 10.42L4.97 10.2L4.28 9.83L3.67 9.33L3.17 8.72L2.8 8.03L2.58 7.28L2.5 6.5L2.58 5.72L2.8 4.97L3.17 4.28L3.67 3.67L4.28 3.17L4.97 2.8L5.72 2.58L6.5 2.5L7.28 2.58L8.03 2.8L8.72 3.17L9.33 3.67L9.83 4.28L10.2 4.97L10.42 5.72L10.5 6.5M8.3 6.5L8.27 7.28L8.16 8.03L8 8.72L7.77 9.33L7.5 9.83L7.19 10.2L6.85 10.42L6.5 10.5L6.15 10.42L5.81 10.2L5.5 9.83L5.23 9.33L5 8.72L4.84 8.03L4.73 7.28L4.7 6.5L4.73 5.72L4.84 4.97L5 4.28L5.23 3.67L5.5 3.17L5.81 2.8L6.15 2.58L6.5 2.5L6.85 2.58L7.19 2.8L7.5 3.17L7.77 3.67L8 4.28L8.16 4.97L8.27 5.72L8.3 6.5M2.5 6.5L10.5 6.5"/></svg><strong>Back to top</strong><span>Try another colour</span></a>
     </div>
+    <nav class="foot-links" aria-label="Footer">
+      <a href="/docs">Docs</a>
+      <a href="/docs#troubleshooting">Troubleshooting</a>
+      <a href="/download/portable">Portable zip</a>
+      <a href="https://github.com/Abudora-0/Quadra/blob/main/LICENSE">MIT licence</a>
+    </nav>
     <p class="wordmark" aria-hidden="true">quadra</p>
-    <p class="status"><span>MIT licence</span><span>Made by Abudora</span><span id="theme-name">Matte black</span></p>
+    <p class="status"><span>Quadra 0.2.2</span><span>Made by Abudora</span><span id="theme-name">Matte black</span></p>
   </footer>
 
   <script src="app.js"></script>

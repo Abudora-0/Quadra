@@ -232,12 +232,15 @@ footer { margin-top: 140px; border-top: 1px solid var(--border); }
 .tiles a:hover svg { scale: 1.04; }
 .tiles strong { font-size: 22px; line-height: 1.2; }
 .tiles span { color: var(--muted); font-size: 14px; }
+.foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 32px; margin: 56px 20px 0; }
+.foot-links a { color: var(--muted); text-decoration: none; }
+.foot-links a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
 .wordmark { margin-top: 24px; overflow: hidden; text-align: center; font-family: var(--mono); font-weight: 500; font-size: 23vw; line-height: 0.9; letter-spacing: -0.06em; color: var(--raised); height: 0.78em; }
 footer .status { flex-wrap: wrap; }
 
 @media (max-width: 900px) {
-  .titlebar nav { display: none; }
-  .github { margin-left: auto; }
+  .titlebar nav a:not(.keep), .github { display: none; }
+  .titlebar nav { margin-right: 0; }
   main > section { padding-top: 90px; }
   main > .hero { padding-top: 40px; }
   .intro, .export, .size, .split, .choices, .pair, .light { grid-template-columns: minmax(0, 1fr); }
