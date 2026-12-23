@@ -16,11 +16,22 @@ Code, databases, diagrams and live web preview in one small Windows app, made fo
 
 `windows` `tauri` `rust` `svelte` `code-editor` `sqlite` `mongodb` `er-diagram` `live-preview` `students`
 
-[Website](https://quadra-desk.vercel.app) | [Download](https://github.com/Abudora-0/Quadra/releases/latest) | [Report a bug](https://github.com/Abudora-0/Quadra/issues)
+[Website](https://quadra-desk.vercel.app) | [Download](https://quadra-desk.vercel.app/download) | [Docs](https://quadra-desk.vercel.app/docs) | [Report a bug](https://github.com/Abudora-0/Quadra/issues)
 
 <img src="site/img/code.webp" width="860" alt="Quadra's Code screen running a Python program">
 
 </div>
+
+<p align="center">
+  <b>English</b> |
+  <a href="docs/i18n/README.ur.md">اردو</a> |
+  <a href="docs/i18n/README.hi.md">हिन्दी</a> |
+  <a href="docs/i18n/README.es.md">Español</a> |
+  <a href="docs/i18n/README.zh-CN.md">简体中文</a> |
+  <a href="docs/i18n/README.ar.md">العربية</a> |
+  <a href="docs/i18n/README.fr.md">Français</a> |
+  <a href="docs/i18n/README.pt-BR.md">Português</a>
+</p>
 
 ## What it is
 
@@ -49,14 +60,22 @@ There is a MERN template that installs its packages for you, and extensions: fol
 <img src="site/img/debug.webp" width="860" alt="The debugger paused on a breakpoint">
 <img src="site/img/git.webp" width="860" alt="The Git screen showing changed files and a diff">
 
+## How it works
+
+1. When you press Run, Quadra looks for the compiler or runtime on your PC. If there is none, it offers the matching pack, downloads it from its publisher and checks it against a fixed checksum before unpacking.
+2. Your program is built into a separate folder, so compiled files never land beside your source. Its output appears line by line, and you can type input into the same panel.
+3. MariaDB and MongoDB start the first time you use them and stop after ten idle minutes or when Quadra closes. SQLite is built into the app.
+4. The debugger puts a small helper in charge of your program. The helper reports to Quadra over a connection that stays on your PC.
+5. Live preview serves your project from your own PC and reloads the page as you type.
+
 ## Install
 
-Download one of these from the [latest release](https://github.com/Abudora-0/Quadra/releases/latest):
+Pick one:
 
 | File | For |
 | --- | --- |
-| `Quadra-Setup.exe` | Installing for your user account, with Start menu shortcuts and an uninstaller. No admin rights, nothing written to the registry |
-| `Quadra-portable.zip` | Unzipping anywhere, including a USB drive. Turn on Portable mode on the Packs screen before moving between PCs |
+| [`Quadra-Setup.exe`](https://quadra-desk.vercel.app/download) | Installing for your user account, with Start menu shortcuts and an uninstaller. No admin rights, nothing written to the registry |
+| [`Quadra-portable.zip`](https://quadra-desk.vercel.app/download/portable) | Unzipping anywhere, including a USB drive. Turn on Portable mode on the Packs screen before moving between PCs |
 
 The files are not code signed, so Windows may say the publisher is unknown. Choose More info, then Run anyway.
 
@@ -113,6 +132,10 @@ The code is in `src/` (Svelte and TypeScript), `src-tauri/` (Rust) and `site/` (
 ## Help test it
 
 [docs/TESTING.md](docs/TESTING.md) has ten things to try in about 30 minutes, and how to report what goes wrong.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send one, and the [code of conduct](CODE_OF_CONDUCT.md) applies to everyone taking part. Please report security problems the way [SECURITY.md](SECURITY.md) describes.
 
 ## Credits
 
